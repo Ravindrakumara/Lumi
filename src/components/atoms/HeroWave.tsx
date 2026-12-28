@@ -5,12 +5,9 @@ interface HeroWaveProps {
   height?: 200 | 220;
 }
 
-/** The gradient-blue hero banner's background: a linear gradient rect plus
- * two layered wave paths (orange + a faint white sheen), ported directly
- * from the mockup's Main.dc.html / Lessons.dc.html SVGs. Purely decorative,
+/** The greeting banner's background: a sunny sky with two teal hills. Purely decorative,
  * absolutely positioned behind the banner's real content. */
 export function HeroWave({ height = 220 }: HeroWaveProps) {
-  const gradId = `heroGrad-${height}`;
   return (
     <svg
       viewBox={`0 0 1000 ${height}`}
@@ -18,33 +15,17 @@ export function HeroWave({ height = 220 }: HeroWaveProps) {
       className="pointer-events-none absolute inset-0 h-full w-full"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#4a7cf0" />
-          <stop offset="100%" stopColor="#2e59d1" />
-        </linearGradient>
-      </defs>
-      <rect width="1000" height={height} fill={`url(#${gradId})`} />
-      {height === 220 ? (
-        <>
-          <path
-            d="M0,150 C160,195 320,105 500,140 C680,175 840,115 1000,145 L1000,220 L0,220 Z"
-            fill="#ff6a45"
-            opacity="0.32"
-          />
-          <path
-            d="M0,175 C180,145 340,200 520,170 C700,140 860,190 1000,165 L1000,220 L0,220 Z"
-            fill="#ffffff"
-            opacity="0.12"
-          />
-        </>
-      ) : (
-        <path
-          d="M0,140 C160,180 320,100 500,130 C680,160 840,110 1000,135 L1000,200 L0,200 Z"
-          fill="#ff6a45"
-          opacity="0.32"
-        />
-      )}
+      <rect width="1000" height={height} className="fill-sky" />
+      <path
+        d={`M0,${height - 55} C160,${height - 110} 320,${height - 80} 430,${height - 60} S720,${height - 115} 1000,${height - 80} L1000,${height} L0,${height} Z`}
+        className="fill-hill-far"
+        opacity="0.55"
+      />
+      <path
+        d={`M0,${height - 28} C220,${height - 68} 360,${height - 25} 540,${height - 32} S840,${height - 72} 1000,${height - 45} L1000,${height} L0,${height} Z`}
+        className="fill-hill-far"
+        opacity="0.45"
+      />
     </svg>
   );
 }
@@ -58,9 +39,9 @@ export function HeroMascot({ size = 128 }: { size?: number }) {
         d="M96 16h46a10 10 0 0 1 10 10v26a10 10 0 0 1-10 10h-9l-8 14-6-14h-23a10 10 0 0 1-10-10V26a10 10 0 0 1 10-10z"
         fill="#ffffff"
       />
-      <circle cx="111" cy="39" r="3.6" fill="#3b6fed" />
-      <circle cx="126" cy="39" r="3.6" fill="#3b6fed" />
-      <circle cx="141" cy="39" r="3.6" fill="#3b6fed" />
+      <circle cx="111" cy="39" r="3.6" fill="#17695f" />
+      <circle cx="126" cy="39" r="3.6" fill="#17695f" />
+      <circle cx="141" cy="39" r="3.6" fill="#17695f" />
       <path d="M38 158c0-27 18-44 39-44s39 17 39 44" fill="#ffffff" />
       <path d="M112 122c11-4 20-15 20-26" stroke="#f4c095" strokeWidth="12" fill="none" strokeLinecap="round" />
       <circle cx="77" cy="82" r="29" fill="#f4c095" />
@@ -82,7 +63,7 @@ export function HeroMascotLessons({ size = 104 }: { size?: number }) {
     <svg viewBox="0 0 160 160" width={size} height={size} className="relative z-10 shrink-0" aria-hidden="true">
       <rect x="42" y="98" width="76" height="10" rx="3" fill="#ffffff" opacity="0.9" />
       <path d="M42 98 L80 78 L118 98 L80 108 Z" fill="#ffffff" />
-      <path d="M80 78 L80 108" stroke="#dbe8ff" strokeWidth="1.4" />
+      <path d="M80 78 L80 108" stroke="#d5efea" strokeWidth="1.4" />
       <circle cx="80" cy="52" r="26" fill="#f4c095" />
       <path
         d="M56 47a24 24 0 0 1 48 0c0-4-3-8-8-10-5 5-13 6-20 4-7 4-13 2-15-3-3 3-5 6-5 9z"

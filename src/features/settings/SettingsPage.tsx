@@ -65,7 +65,7 @@ export default function SettingsPage() {
               max={subscription.usage_today.chat_messages_limit}
             />
             {chatLimitReached ? (
-              <div className="mt-2 flex flex-col gap-2 rounded-[10px] border border-[#ffd9c7] bg-[#fff5f1] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-2 flex flex-col gap-2 rounded-[10px] border border-[#ffd257] bg-[#fff3d0] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-[12.5px] text-[#7c2d12]">
                   You've used all {subscription.usage_today.chat_messages_limit} free chat messages for today. Resets
                   at midnight.

@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { assessmentApi } from "../../api/assessmentApi";
+import { profileApi } from "../../api/profileApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
-import Orb, { type OrbState } from "../../components/atoms/Orb";
-import Spinner from "../../components/atoms/Spinner";
 import ChatBubble from "../../components/molecules/ChatBubble";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
 import { useVoicePlayback } from "../../hooks/useVoicePlayback";
 import type { AcousticFeatures, AssessmentResult, AssessmentTurn } from "../../types";
+import { ReadingPart, TypingPart } from "./LaterParts";
+import "./levelTest.css";
+import LevelScene, { type Joy } from "./scene/LevelScene";
+import LightBall from "./scene/LightBall";
+import type { Walker } from "./scene/world";
 
 const DIMENSIONS: { key: keyof AssessmentResult; label: string }[] = [
   { key: "vocabulary", label: "Vocabulary" },
@@ -18,13 +22,8 @@ const DIMENSIONS: { key: keyof AssessmentResult; label: string }[] = [
   { key: "grammar_accuracy", label: "Grammar accuracy" },
   { key: "fluency_hesitation", label: "Fluency & hesitation" },
   { key: "pronunciation", label: "Pronunciation" },
+  { key: "listening", label: "Listening (understanding)" },
 ];
-
-const ORB_STATE: Record<string, OrbState> = {
-  listening: "listening",
-  transcribing: "thinking",
-  responding: "speaking",
-};
 
 const PHASE_LABEL: Record<string, string> = {
   idle: "Tap to start talking",
@@ -32,6 +31,70 @@ const PHASE_LABEL: Record<string, string> = {
   transcribing: "One moment…",
   responding: "Lumi's replying…",
 };
+
+/** The stops on the mountain, in order. */
+const TALK = 0;
+const READ = 1;
+const TYPE = 2;
+const TOP = 3;
+
+const WALKING = ["", "Well done! Let us walk to Read.", "Well done! Let us walk to Type.", "Well done! Let us walk to the top."];
+
+const FADE_MS = 420;
+
+/** Time to enjoy the flowers and read the level before the dashboard opens. */
+const TOP_SECONDS = 12;
+/** How long the "Lumi" cover takes to close (see .lt-cover). */
+const COVER_MS = 2200;
+
+/** Opens the dashboard by itself, unless the learner stops the clock. */
+function DashboardTimer({ onDone }: { onDone: () => void }) {
+  const [left, setLeft] = useState(TOP_SECONDS);
+  useEffect(() => {
+    if (left === 0) {
+      onDone();
+      return;
+    }
+    const timer = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
+  return <p className="lt-note">Your dashboard opens in {left} seconds.</p>;
+}
+
+/** Shows one thing at a time: the old one fades out before the new one fades in. */
+function FadeSwap({ id, children }: { id: string; children: ReactNode }) {
+  const [shownId, setShownId] = useState(id);
+  const leaving = shownId !== id;
+  // The last thing shown before the change, so that is what fades out.
+  const lastRef = useRef(children);
+  useEffect(() => {
+    if (!leaving) lastRef.current = children;
+  });
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => setShownId(id), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [id, leaving]);
+  return (
+    <div key={shownId} className={`lt-swap ${leaving ? "lt-away" : ""}`} inert={leaving}>
+      {leaving ? lastRef.current : children}
+    </div>
+  );
+}
+
+/** Lumi's words arrive one after another, out of a soft blur. */
+function Words({ text }: { text: string }) {
+  return (
+    <p key={text} className="lt-say" aria-live="polite">
+      {text.split(" ").map((word, i) => (
+        <span key={i} style={{ animationDelay: `${Math.min(i, 24) * 0.06}s` }}>
+          {word}{" "}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /** AC-1/AC-3: this is the very first thing a learner sees after plan
  * selection, before any lesson content - and it deliberately looks like
@@ -62,8 +125,22 @@ export default function AssessmentPage() {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const completedRef = useRef(false);
+  const [walker, setWalker] = useState<Walker | null>(null);
+  // `stop` is where the walker should be, `reached` where they really are. A
+  // part opens only when both agree, so nothing opens before they arrive.
+  const [stop, setStop] = useState(TALK);
+  const [reached, setReached] = useState(TALK);
+  const [ready, setReady] = useState(false);
+  const [levels, setLevels] = useState<{ reading?: string; typing?: string }>({});
+  const [finishing, setFinishing] = useState(false);
+  const [staying, setStaying] = useState(false);
+  const [joy, setJoy] = useState<Joy | null>(null);
+  const cheer = (level: string) => setJoy({ level, big: false });
+  const handleReady = useCallback(() => setReady(true), []);
+  // Someone who already has a level need not redo speaking to reach the other parts.
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
 
-  const { isLoading } = useQuery({
+  const { isLoading, isError: startFailed } = useQuery({
     queryKey: ["assessment-start"],
     queryFn: async () => {
       const session = await assessmentApi.start();
@@ -81,6 +158,7 @@ export default function AssessmentPage() {
       if (data.completed && data.result) {
         completedRef.current = true;
         setResult(data.result);
+        cheer(data.result.cefr_level); // while Lumi says goodbye
         // The dashboard gate (LearnerLayout) reads profile.cefr_level -
         // invalidate it now so navigating there doesn't show a stale
         // "still gated" redirect back to this page.
@@ -97,7 +175,13 @@ export default function AssessmentPage() {
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   mutedRef.current = muted;
-  const playback = useVoicePlayback();
+  const playback = useVoicePlayback({
+    // No voice left today: close the mic instead of carrying on unheard.
+    onQuotaExceeded: (message) => {
+      conversation.stopConversation();
+      setVoiceError(message);
+    },
+  });
 
   const conversation = useVoiceConversation({
     includeAcousticFeatures: true,
@@ -106,6 +190,7 @@ export default function AssessmentPage() {
     // answer. See useVoiceActivityDetection for the reasoning.
     silenceDurationMs: 3500,
     onUtterance: async (text, acousticFeatures) => {
+      setVoiceError(null); // speech came through, so an earlier failure is over
       setTranscript((prev) => [...prev, { role: "user", text }]);
       const data = await respondMutation.mutateAsync({ message: text, acousticFeatures });
       // Awaited deliberately: the hook does not listen again until this
@@ -116,7 +201,10 @@ export default function AssessmentPage() {
       // The engine itself decides when the assessment is done (AC-7) -
       // once it does, stop the hands-free loop so the mic doesn't stay
       // hot on the result screen.
-      if (completedRef.current) conversation.stopConversation();
+      if (completedRef.current) {
+        conversation.stopConversation();
+        setStop(READ);
+      }
     },
     onError: (message) => {
       if (!conversation.isActive) setVoiceError(message);
@@ -138,226 +226,336 @@ export default function AssessmentPage() {
     if (!message || respondMutation.isPending) return;
     setTranscript((prev) => [...prev, { role: "user", text: message }]);
     setDraft("");
-    respondMutation.mutateAsync({ message }).then((data) => {
-      if (!mutedRef.current) void playback.speak(data.reply);
-    });
+    respondMutation
+      .mutateAsync({ message })
+      .then(async (data) => {
+        if (!mutedRef.current) await playback.speak(data.reply);
+        else if (completedRef.current) await new Promise((resolve) => setTimeout(resolve, 3000)); // time to read goodbye
+        if (completedRef.current) setStop(READ);
+      })
+      .catch(() => setVoiceError("Lumi could not answer. Please send it again."));
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-cream dark:bg-ink-950">
-        <Spinner size={28} />
-      </div>
-    );
+  // Never leave a learner behind a dark screen because a file is slow to load.
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 12000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const phase = conversation.isActive ? conversation.phase : "idle";
+  const lastLumi = transcript.filter((turn) => turn.role === "assistant").at(-1)?.text;
+  const lastLearner = transcript.filter((turn) => turn.role === "user").at(-1)?.text;
+  const typed = preferTyping || !conversation.isSupported;
+  const walking = reached !== stop;
+  const opened = ready && !isLoading;
+
+  function toggleTalking() {
+    if (conversation.isActive) {
+      conversation.stopConversation();
+    } else {
+      setVoiceError(null);
+      playback.stop(); // or the microphone would hear Lumi's greeting
+      conversation.startConversation();
+    }
   }
 
-  if (result) {
+  /** Lumi says the first question aloud too. It waits for this click because
+   * browsers block sound until the learner has touched the page. */
+  function chooseWalker(choice: Walker) {
+    setWalker(choice);
+    if (lastLumi && !mutedRef.current) void playback.speak(lastLumi);
+  }
+
+  function skipToReading() {
+    conversation.stopConversation();
+    playback.stop();
+    setStop(READ);
+  }
+
+  const goToDashboard = () => navigate("/", { replace: true });
+
+  /** From the top: the scene fades into the Lumi name, then the dashboard opens. */
+  function finish() {
+    setFinishing(true);
+    setTimeout(goToDashboard, COVER_MS);
+  }
+
+  const finishLater = (
+    <button type="button" className="lt-link" onClick={goToDashboard}>
+      Finish later
+    </button>
+  );
+
+  function renderInterview() {
     return (
-      <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-6 bg-cream p-6 text-center dark:bg-ink-950">
-        <Orb size={96} state="idle" />
-        <div>
-          <p className="text-sm font-semibold text-slate-500 dark:text-ink-400">Your English level</p>
-          <p className="font-display text-6xl font-extrabold text-brand-500 dark:text-live-500">
-            {result.cefr_level}
-          </p>
-          {result.capped_at_max ? <Badge tone="brand">Top level - advanced content unlocked</Badge> : null}
-        </div>
+      <>
+        {/* The ball is Lumi: it lights up while Lumi speaks. The learner's own
+            voice moves the walker's mouth instead (see LevelScene). */}
+        <button
+          type="button"
+          className="lt-ball-button"
+          disabled={!sessionId || typed || Boolean(result)}
+          aria-pressed={conversation.isActive}
+          aria-label={PHASE_LABEL[phase]}
+          onClick={toggleTalking}
+        >
+          <LightBall levelRef={playback.levelRef} />
+        </button>
 
-        <div className="w-full space-y-3 rounded-2xl border border-slate-200 bg-white p-[22px] text-left dark:border-ink-700 dark:bg-ink-900">
-          {DIMENSIONS.map(({ key, label }) => {
-            const dim = result[key] as { score: number | null; evidence: string };
-            return (
-              <div key={key} className="flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-slate-500 dark:text-ink-400">{label}</span>
-                <span className="font-bold text-ink-900 dark:text-ink-100">
-                  {dim.score !== null ? `${dim.score}/6` : "Not assessed"}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {lastLumi ? <Words text={lastLumi} /> : null}
+        {lastLearner ? <p className="lt-note">You said: “{lastLearner}”</p> : null}
 
-        {result.low_confidence ? (
-          <p className="rounded-[10px] border border-[#ffd9c7] bg-[#fff5f1] px-3.5 py-2.5 text-[12.5px] text-[#7c2d12]">
-            This result is a rough estimate - we didn't get quite enough to work with. You can retake the
-            assessment any time from Settings.
+        {result ? (
+          // Normally the walk starts by itself once Lumi has said goodbye.
+          <button type="button" className="lt-main" onClick={skipToReading}>
+            Walk on →
+          </button>
+        ) : typed ? (
+          <form className="lt-row lt-form" onSubmit={handleSubmit}>
+            <Input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Type your reply…"
+              disabled={respondMutation.isPending || !sessionId}
+            />
+            <Button type="submit" loading={respondMutation.isPending} className="px-4">
+              Send
+            </Button>
+          </form>
+        ) : (
+          <>
+            <p className="lt-note" role="status">
+              {PHASE_LABEL[phase]}
+            </p>
+            <div className="lt-row">
+              <button type="button" className="lt-main" disabled={!sessionId} onClick={toggleTalking}>
+                {conversation.isActive ? "Pause" : "🎤 Start talking"}
+              </button>
+              {/* Ending a turn by hand. The silence timer still works, but a
+                  learner who knows they have finished should not have to sit
+                  through it - and one who trailed off should not be cut short
+                  because of it. */}
+              {conversation.isActive && phase === "listening" ? (
+                <button type="button" className="lt-second" onClick={conversation.endTurn}>
+                  Done speaking →
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
+
+        {voiceError || startFailed ? (
+          <p className="lt-error" role="alert">
+            {voiceError ?? "Lumi could not start. Please check your internet and open this page again."}
           </p>
         ) : null}
 
-        <button
-          type="button"
-          onClick={() => navigate("/", { replace: true })}
-          className="w-full rounded-full bg-brand-500 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-600"
-        >
-          Continue to my dashboard →
-        </button>
-      </div>
+        {/* Stop cancels this reply; mute keeps Lumi silent for the rest of the
+            assessment. Both matter: a learner may want quiet now without giving
+            up spoken questions entirely. */}
+        <div className="lt-row">
+          {playback.isSpeaking ? (
+            <button type="button" className="lt-link" onClick={playback.stop}>
+              ■ Stop
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="lt-link"
+            aria-pressed={muted}
+            onClick={() => {
+              const next = !muted;
+              setMuted(next);
+              // Muting mid-sentence should silence what is playing now, not
+              // just the next reply.
+              if (next) playback.stop();
+            }}
+          >
+            {muted ? "🔇 Muted" : "🔊 Sound on"}
+          </button>
+          {conversation.isSupported && !result ? (
+            <button
+              type="button"
+              className="lt-link"
+              onClick={() => {
+                if (!preferTyping) conversation.stopConversation();
+                setPreferTyping(!preferTyping);
+              }}
+            >
+              {preferTyping ? "Use voice" : "Prefer to type?"}
+            </button>
+          ) : null}
+          {profile?.cefr_level && !result ? (
+            <button type="button" className="lt-link" onClick={skipToReading}>
+              Go to Reading and Typing →
+            </button>
+          ) : null}
+        </div>
+
+        {transcript.length > 1 ? (
+          <details className="lt-talk">
+            <summary>Our talk so far</summary>
+            <div ref={scrollRef} className="space-y-3">
+              {transcript.map((turn, i) => (
+                <ChatBubble key={i} role={turn.role} text={turn.text} />
+              ))}
+            </div>
+          </details>
+        ) : null}
+      </>
     );
   }
 
-  const phase = conversation.isActive ? conversation.phase : "idle";
-
-  return (
-    <div className="mx-auto flex h-screen max-h-screen max-w-2xl flex-col overflow-hidden bg-cream p-4 dark:bg-ink-950 sm:p-6">
-      <div className="mb-4">
-        <h1 className="font-display text-[26px] font-extrabold text-ink-900 dark:text-ink-100">
-          Let's get to know your English! 👋
-        </h1>
-        <p className="mt-1 text-[14.5px] text-slate-500 dark:text-ink-400">
-          Just talk naturally with Lumi for a few minutes - no right or wrong answers here.
-        </p>
-      </div>
-
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-[#f2f2f4] p-4 dark:bg-ink-800/40"
-      >
-        {transcript.map((turn, i) => (
-          <ChatBubble key={i} role={turn.role} text={turn.text} />
-        ))}
-      </div>
-
-      {preferTyping ? (
-        <form className="mt-3 flex items-center gap-2" onSubmit={handleSubmit}>
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Type your reply…"
-            disabled={respondMutation.isPending || !sessionId}
-          />
-          <Button type="submit" loading={respondMutation.isPending} className="px-4">
-            Send
-          </Button>
-          <button
-            type="button"
-            onClick={() => setPreferTyping(false)}
-            className="shrink-0 text-xs text-slate-500 hover:underline dark:text-ink-400"
-          >
-            Use voice
-          </button>
-        </form>
-      ) : conversation.isSupported ? (
-        <div className="mt-3 flex shrink-0 flex-col items-center gap-3 py-5">
-          {/* Always-visible phase state - the earlier version's silent
-              mic toggle was exactly what left learners unsure whether
-              the assessment was actually progressing. The orb carries
-              that state now, same as the chat surface. */}
-          <button
-            type="button"
-            className="orb-btn disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!sessionId}
-            aria-pressed={conversation.isActive}
-            onClick={() => {
-              if (conversation.isActive) {
-                conversation.stopConversation();
-              } else {
-                setVoiceError(null);
-                conversation.startConversation();
-              }
-            }}
-          >
-            <Orb
-              size={112}
-              state={ORB_STATE[phase] ?? "idle"}
-              levelRef={conversation.levelRef}
-              label={PHASE_LABEL[phase]}
-            />
-          </button>
-
-          <p className="text-[13.5px] font-semibold text-slate-500 dark:text-ink-400">{PHASE_LABEL[phase]}</p>
-
-          <button
-            type="button"
-            disabled={!sessionId}
-            onClick={() => {
-              if (conversation.isActive) {
-                conversation.stopConversation();
-              } else {
-                setVoiceError(null);
-                conversation.startConversation();
-              }
-            }}
-            className={`rounded-full px-7 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60 ${
-              conversation.isActive ? "bg-ink-900 hover:bg-ink-800 dark:bg-ink-700" : "bg-brand-500 hover:bg-brand-600"
-            }`}
-          >
-            {conversation.isActive ? "Pause" : "Start talking"}
-          </button>
-
-          {/* Ending a turn by hand. The silence timer still works, but a
-              learner who knows they have finished should not have to sit
-              through it - and one who trailed off should not be cut short
-              because of it. */}
-          {conversation.isActive && phase === "listening" ? (
-            <button
-              type="button"
-              onClick={conversation.endTurn}
-              className="rounded-full border border-brand-200 px-5 py-2 text-[12.5px] font-bold text-brand-600 transition-colors hover:bg-brand-50 dark:border-ink-700 dark:text-live-500 dark:hover:bg-ink-800"
-            >
-              Done speaking →
-            </button>
+  function renderTop() {
+    const overall = profile?.cefr_level ?? result?.cefr_level;
+    const rows = [
+      ["Speaking and listening", result?.cefr_level],
+      ["Reading", levels.reading],
+      ["Typing", levels.typing],
+    ].filter(([, level]) => level);
+    return (
+      <>
+        <Words text="You did it! You are at the top." />
+        <div className="lt-card">
+          <p className="lt-note">Your English level</p>
+          <p className="lt-level">{overall}</p>
+          {result?.capped_at_max ? <Badge tone="brand">Top level - advanced content unlocked</Badge> : null}
+          {rows.map(([label, level]) => (
+            <p key={label} className="lt-score">
+              <span>{label}</span>
+              <b>{level}</b>
+            </p>
+          ))}
+          {result ? (
+            <details onToggle={() => setStaying(true)}>
+              <summary>More about your speaking</summary>
+              {DIMENSIONS.map(({ key, label }) => {
+                const dim = result[key] as { score: number | null; evidence: string } | null | undefined;
+                return (
+                  <p key={key} className="lt-score">
+                    <span>{label}</span>
+                    <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not assessed"}</b>
+                  </p>
+                );
+              })}
+            </details>
           ) : null}
+          {result?.low_confidence ? (
+            <p className="lt-note">
+              This result is a rough estimate - we didn't get quite enough to work with. You can retake the assessment
+              any time from Settings.
+            </p>
+          ) : null}
+        </div>
+        <button type="button" className="lt-main" onClick={finish} disabled={finishing}>
+          Continue to my dashboard →
+        </button>
+        {/* Without a level the dashboard would send the learner straight back here. */}
+        {overall && !staying && !finishing ? (
+          <>
+            <DashboardTimer onDone={finish} />
+            <button type="button" className="lt-link" onClick={() => setStaying(true)}>
+              Stay here
+            </button>
+          </>
+        ) : null}
+      </>
+    );
+  }
 
-          {/* Stop cancels this reply; mute keeps Lumi silent for the rest
-              of the assessment. Both matter: a learner may want quiet now
-              without giving up spoken questions entirely. */}
-          <div className="flex items-center gap-2">
-            {playback.isSpeaking ? (
-              <button
-                type="button"
-                onClick={playback.stop}
-                className="rounded-full border border-slate-300 px-4 py-1.5 text-[12px] font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-ink-700 dark:text-ink-100 dark:hover:bg-ink-800"
-              >
-                ■ Stop
-              </button>
-            ) : null}
-            <button
-              type="button"
-              aria-pressed={muted}
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                // Muting mid-sentence should silence what is playing now,
-                // not just the next reply.
-                if (next) playback.stop();
-              }}
-              className={`rounded-full border px-4 py-1.5 text-[12px] font-bold transition-colors ${
-                muted
-                  ? "border-live-500 text-live-600 dark:border-live-500 dark:text-live-500"
-                  : "border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-ink-700 dark:text-ink-400 dark:hover:bg-ink-800"
-              }`}
-            >
-              {muted ? "🔇 Muted" : "🔊 Sound on"}
+  let view: { id: string; content: ReactNode };
+  if (!opened) {
+    view = { id: "wait", content: null };
+  } else if (!walker) {
+    view = {
+      id: "walker",
+      content: (
+        <>
+          <Words text="Hi, I am Lumi. Who will walk with you?" />
+          <div className="lt-row">
+            <button type="button" className="lt-main" onClick={() => chooseWalker("boy")}>
+              Boy
+            </button>
+            <button type="button" className="lt-main" onClick={() => chooseWalker("girl")}>
+              Girl
             </button>
           </div>
+        </>
+      ),
+    };
+  } else if (walking) {
+    view = { id: `walk-${stop}`, content: <Words text={WALKING[stop]} /> };
+  } else if (stop === TALK) {
+    view = { id: "talk", content: renderInterview() };
+  } else if (stop === READ) {
+    view = {
+      id: "read",
+      content: (
+        <>
+          <div className="lt-part">
+            <ReadingPart
+              onResult={cheer}
+              onDone={(reading) => {
+                setLevels((prev) => ({ ...prev, reading }));
+                setStop(TYPE);
+              }}
+            />
+          </div>
+          {finishLater}
+        </>
+      ),
+    };
+  } else if (stop === TYPE) {
+    view = {
+      id: "type",
+      content: (
+        <>
+          <div className="lt-part">
+            <TypingPart
+              onResult={cheer}
+              onDone={(typing) => {
+                setLevels((prev) => ({ ...prev, typing }));
+                setStop(TOP);
+              }}
+            />
+          </div>
+          {finishLater}
+        </>
+      ),
+    };
+  } else {
+    view = { id: "top", content: renderTop() };
+  }
 
-          {voiceError ? (
-            <p className="max-w-xs text-center text-xs text-red-600 dark:text-red-400">{voiceError}</p>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => setPreferTyping(true)}
-            className="text-[11.5px] text-slate-500 hover:underline dark:text-ink-400"
-          >
-            Prefer to type?
-          </button>
+  return (
+    <div className="lt-page dark">
+      <h1 className="sr-only">Lumi</h1>
+      <LevelScene
+        walker={walker}
+        stop={stop}
+        talking={stop === TALK && conversation.isActive}
+        levelRef={conversation.levelRef}
+        onReady={handleReady}
+        joy={joy}
+        onArrive={(arrivedAt) => {
+          setReached(arrivedAt);
+          if (arrivedAt === TOP) setJoy({ level: profile?.cefr_level ?? result?.cefr_level ?? "A1", big: true });
+        }}
+      />
+      <main className="lt-panel">
+        <FadeSwap id={view.id}>{view.content}</FadeSwap>
+      </main>
+      <div className={`lt-cover on ${opened && !finishing ? "lt-open" : ""}`} aria-hidden={opened}>
+        <div>
+          <p className="glow-name" aria-label="Lumi">
+            <i>L</i>
+            <i>u</i>
+            <i>m</i>
+            <i>i</i>
+          </p>
+          {opened ? null : <p role="status">Opening the mountain…</p>}
         </div>
-      ) : (
-        // No mic support at all (unsupported browser) - go straight to
-        // the typed form rather than showing a voice UI that can't work.
-        <form className="mt-3 flex items-center gap-2" onSubmit={handleSubmit}>
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Type your reply…"
-            disabled={respondMutation.isPending || !sessionId}
-          />
-          <Button type="submit" loading={respondMutation.isPending} className="px-4">
-            Send
-          </Button>
-        </form>
-      )}
+      </div>
     </div>
   );
 }

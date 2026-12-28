@@ -9,8 +9,48 @@ function cleanSpokenText(text: string): string {
     .replace(/`([^`]+)`/g, "$1")
     .replace(/<[^>]+>/g, " ")
     .replace(/[#*_~>|]+/g, "")
+    // Emojis would otherwise be read out by name ("light bulb").
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Speech is made a piece at a time so it can start while the rest is still
+// being generated: the first sentence alone, then a few sentences together.
+const CHUNK_CHARS = 220;
+
+function splitForSpeech(text: string): string[] {
+  const [first, ...rest] = text.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) ?? [text];
+  const chunks = [first.trim()];
+  let current = "";
+  for (const sentence of rest) {
+    if (current && current.length + sentence.length > CHUNK_CHARS) {
+      chunks.push(current.trim());
+      current = "";
+    }
+    current += sentence;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
+
+const LEVELS_PER_SECOND = 30;
+
+/** How loud each moment of a spoken clip is, 0-1. Read from a copy of the
+ * sound, so measuring can never disturb or silence the playback itself. */
+async function measureLoudness(blob: Blob): Promise<number[]> {
+  const decoder = new OfflineAudioContext(1, 1, 22050);
+  const samples = (await decoder.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
+  const step = Math.floor(22050 / LEVELS_PER_SECOND);
+  const levels: number[] = [];
+  for (let start = 0; start < samples.length; start += step) {
+    const end = Math.min(start + step, samples.length);
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += samples[i] * samples[i];
+    levels.push(Math.sqrt(sum / (end - start)));
+  }
+  const loudest = Math.max(...levels, 0.001);
+  return levels.map((level) => level / loudest);
 }
 
 interface UseVoicePlaybackOptions {
@@ -43,6 +83,9 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
   // waiting on the network, so it never starts playing after a stop().
   const generationRef = useRef(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  // Live 0-1 loudness of the assistant's voice, for animations. A ref for the
+  // same reason as useVoiceConversation's levelRef: it changes every frame.
+  const levelRef = useRef(0);
   const { voiceName, voiceMode } = useSettingsStore();
 
   const stop = useCallback(() => {
@@ -74,26 +117,56 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
       const generation = generationRef.current;
       setIsSpeaking(true);
 
-      try {
-        const blob = await voiceApi.synthesize(spokenText, voiceName, voiceMode);
-        if (generation !== generationRef.current) return; // stopped while fetching
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        urlRef.current = url;
+      const chunks = splitForSpeech(spokenText);
+      const fetchChunk = (index: number) => {
+        const request = voiceApi.synthesize(chunks[index], voiceName, voiceMode);
+        request.catch(() => {}); // reported where it is awaited
+        return request;
+      };
+      let played = 0;
 
-        await new Promise<void>((resolve) => {
-          const finish = () => {
-            if (urlRef.current === url) {
-              URL.revokeObjectURL(url);
-              urlRef.current = null;
-            }
-            resolve();
+      try {
+        let pending = fetchChunk(0);
+        while (played < chunks.length) {
+          const blob = await pending;
+          if (generation !== generationRef.current) return; // stopped while fetching
+          // Ask for the next piece while this one is playing.
+          if (played + 1 < chunks.length) pending = fetchChunk(played + 1);
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          urlRef.current = url;
+
+          let loudness: number[] | null = null;
+          measureLoudness(blob).then(
+            (levels) => (loudness = levels),
+            () => {} // the steady value below is used instead
+          );
+          let frame = 0;
+          const follow = () => {
+            levelRef.current = loudness ? (loudness[Math.floor(audio.currentTime * LEVELS_PER_SECOND)] ?? 0) : 0.5;
+            frame = requestAnimationFrame(follow);
           };
-          audio.addEventListener("ended", finish, { once: true });
-          audio.addEventListener("error", finish, { once: true });
-          audio.play().catch(() => finish());
-        });
+          audio.addEventListener("playing", () => (frame ||= requestAnimationFrame(follow)));
+
+          await new Promise<void>((resolve) => {
+            const finish = () => {
+              cancelAnimationFrame(frame);
+              levelRef.current = 0;
+              if (urlRef.current === url) {
+                URL.revokeObjectURL(url);
+                urlRef.current = null;
+              }
+              resolve();
+            };
+            audio.addEventListener("ended", finish, { once: true });
+            audio.addEventListener("error", finish, { once: true });
+            audio.addEventListener("pause", finish, { once: true }); // stop()
+            audio.play().catch(() => finish());
+          });
+          if (generation !== generationRef.current) return;
+          played += 1;
+        }
       } catch (err) {
         if (isAxiosError(err) && err.response?.status === 429) {
           onQuotaExceeded?.(err.response.data?.error || "You've reached your daily voice limit.");
@@ -103,13 +176,15 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
         // Genuine "can't reach our own server" case - last-resort fallback.
         if (generation === generationRef.current && window.speechSynthesis) {
           await new Promise<void>((resolve) => {
-            const utterance = new SpeechSynthesisUtterance(spokenText);
+            const utterance = new SpeechSynthesisUtterance(chunks.slice(played).join(" "));
             utterance.lang = "en-US";
             utterance.addEventListener("end", () => resolve(), { once: true });
             utterance.addEventListener("error", () => resolve(), { once: true });
             window.speechSynthesis.cancel();
+            levelRef.current = 0.5; // the browser's own voice cannot be measured
             window.speechSynthesis.speak(utterance);
           });
+          levelRef.current = 0;
         }
       } finally {
         if (generation === generationRef.current) setIsSpeaking(false);
@@ -118,5 +193,5 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
     [voiceName, voiceMode, onQuotaExceeded, stop]
   );
 
-  return { speak, stop, isSpeaking };
+  return { speak, stop, isSpeaking, levelRef };
 }

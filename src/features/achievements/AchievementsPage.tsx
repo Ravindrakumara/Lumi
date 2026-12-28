@@ -24,7 +24,7 @@ export default function AchievementsPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {achievements.map((a, i) => {
             const done = a.status === "done";
-            const iconBg = !done ? "bg-slate-100 dark:bg-ink-800" : i % 2 === 0 ? "bg-[#fff5f1]" : "bg-brand-50";
+            const iconBg = !done ? "bg-slate-100 dark:bg-ink-800" : i % 2 === 0 ? "bg-[#fff3d0]" : "bg-brand-50";
             const iconColor = !done
               ? "text-slate-300 dark:text-ink-700"
               : i % 2 === 0

@@ -66,11 +66,11 @@ export default function LessonsPage() {
       <div className="relative flex min-h-[110px] items-center justify-between gap-4 overflow-hidden rounded-[24px] px-7 py-6">
         <HeroWave height={200} />
         <div className="relative">
-          <h1 className="font-display text-[27px] font-extrabold text-white">Your lessons</h1>
-          <p className="mt-1.5 text-[14.5px] text-white/85">
+          <h1 className="font-display text-[27px] font-extrabold text-sky-ink">Your lessons</h1>
+          <p className="mt-1.5 text-[14.5px] font-bold text-sky-ink">
             {placement ? (
               <>
-                Placed at <b className="text-white">{placement}</b> — lessons above your level unlock as you progress.
+                Placed at <b>{placement}</b> — lessons above your level unlock as you progress.
               </>
             ) : (
               <>Take the placement assessment to find your level.</>

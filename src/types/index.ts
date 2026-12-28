@@ -196,6 +196,9 @@ export interface Program {
 }
 
 export interface Profile {
+  occupation?: string | null;
+  interests?: string | null;
+  learning_aim?: string | null;
   user_id: string;
   first_name: string | null;
   last_name: string | null;
@@ -218,6 +221,9 @@ export interface Profile {
 }
 
 export interface ProfileUpdateRequest {
+  occupation?: string;
+  interests?: string;
+  learning_aim?: string;
   first_name?: string;
   last_name?: string;
   age?: number;
@@ -332,6 +338,9 @@ export interface AcousticFeatures {
   pause_ratio: number;
   voiced_ratio: number;
   confidence: number;
+  /** 0-1: how clearly the words could be understood. Only with Whisper. */
+  clarity?: number;
+  clarity_words?: number;
 }
 
 export interface AssessmentTurn {
@@ -359,6 +368,7 @@ export interface AssessmentResult {
   grammar_accuracy: DimensionScore;
   fluency_hesitation: DimensionScore;
   pronunciation: DimensionScore;
+  listening?: DimensionScore | null;
   low_confidence: boolean;
   capped_at_max: boolean;
 }
