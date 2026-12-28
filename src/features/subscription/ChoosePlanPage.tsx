@@ -35,8 +35,10 @@ export default function ChoosePlanPage() {
 
   const selectMutation = useMutation({
     mutationFn: (tierId: string) => subscriptionApi.selectPlan({ tier_id: tierId }),
-    onSuccess: (_result, tierId) => {
-      queryClient.invalidateQueries({ queryKey: ["subscription"] });
+    onSuccess: (saved, tierId) => {
+      // Before navigating: LearnerLayout reads this cache, and the old
+      // subscription there would send the learner straight back to this page.
+      queryClient.setQueryData(["subscription"], saved);
       if (tierId === "free") {
         navigate("/", { replace: true });
       }
@@ -66,6 +68,17 @@ export default function ChoosePlanPage() {
             You can start free and change later - Premium just needs an admin to switch you over.
           </p>
         </div>
+
+        {/* Only once a plan exists - on first sign-up there is nowhere to go back to. */}
+        {subscription?.plan_selected ? (
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="text-sm font-semibold text-slate-600 hover:underline dark:text-ink-400"
+          >
+            ← Back to Lumi
+          </button>
+        ) : null}
 
         <div className="grid gap-5 sm:grid-cols-2">
           {(tiers || []).map((tier) => (

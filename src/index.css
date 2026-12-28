@@ -6,11 +6,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-brand-50: #f1f6ff;
-  --color-brand-100: #dbe8ff;
-  --color-brand-500: #3b6fed;
-  --color-brand-600: #2e59d1;
-  --color-brand-700: #23459f;
+  --color-brand-50: #eef8f6;
+  --color-brand-100: #d5efea;
+  --color-brand-500: #1f8578;
+  --color-brand-600: #17695f;
+  --color-brand-700: #145850;
   --color-admin-500: #7c3aed;
   --color-admin-600: #6425cf;
 
@@ -23,17 +23,28 @@
   --color-ink-700: #2c2c33;
   --color-ink-400: #8b8b93;
   --color-ink-100: #e8e8ea;
-  --color-live-500: #ff6a45;
-  --color-live-600: #e6532f;
+  --color-live-500: #d9432f;
+  --color-live-600: #bf3827;
 
   /* Warm off-white app background for the learner-facing redesign (the
      "Redesigned Frontend" mockup) - sits behind white cards
      instead of the earlier neutral slate-50, everywhere brand-500/
      live-500 already matched the mockup's palette exactly. */
-  --color-cream: #faf7f2;
+  --color-cream: #fff9e9;
 
-  --font-display: "Bricolage Grotesque", "Atkinson Hyperlegible", -apple-system, sans-serif;
+  --font-display: "Baloo 2", "Atkinson Hyperlegible", -apple-system, sans-serif;
+  /* The sunny greeting banner: sky, hills and the text on it. */
+  --color-sky: #ffd257;
+  --color-sky-ink: #17303a;
+  --color-hill-far: #2f9c8f;
+  --color-road: #fff3d0;
+
   --font-sans: "Atkinson Hyperlegible", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.dark {
+  --color-sky: #234a5c;
+  --color-sky-ink: #f2f5ee;
 }
 
 html,
@@ -64,13 +75,13 @@ h3,
    --orb-level (0-1 live microphone loudness), which scales the sphere,
    brightens the bloom and speeds the orbit. Everything else is CSS. */
 :root {
-  --orb-core-1: #12275a;
-  --orb-core-2: #061229;
-  --orb-core-3: #01040c;
-  --orb-ring: #6aa6ff;
+  --orb-core-1: #0f4a43;
+  --orb-core-2: #072a26;
+  --orb-core-3: #02100e;
+  --orb-ring: #6fd3c4;
   --orb-ring-hot: #ffffff;
-  --orb-silk: #4a86e8;
-  --orb-warm: #9c6bd6;
+  --orb-silk: #2f9c8f;
+  --orb-warm: #ffd257;
 }
 .orb {
   --orb-size: 44px;

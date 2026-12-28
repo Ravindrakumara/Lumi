@@ -74,7 +74,7 @@ export function JourneyCard({ cefrLevel }: { cefrLevel: string | null | undefine
       : null;
 
   return (
-    <div className="rounded-2xl border border-[#e4ecfb] bg-gradient-to-br from-[#eef4ff] to-[#fff7f2] p-[18px] dark:border-ink-700 dark:from-ink-900 dark:to-ink-900">
+    <div className="rounded-2xl border border-[#d5efea] bg-gradient-to-br from-[#eef8f6] to-[#fff3d0] p-[18px] dark:border-ink-700 dark:from-ink-900 dark:to-ink-900">
       <div className="mb-2.5 flex items-center justify-between">
         <span className="text-[13.5px] font-semibold text-slate-800 dark:text-ink-100">Your Journey</span>
         <span className="whitespace-nowrap text-[11px] font-bold text-live-500">
@@ -88,7 +88,7 @@ export function JourneyCard({ cefrLevel }: { cefrLevel: string | null | undefine
           : "CEFR level not assessed yet"}>
         <path d={fullPath} fill="none" stroke="#e4e7ee" strokeWidth="3" strokeLinecap="round" />
         {traveledPath ? (
-          <path d={traveledPath} fill="none" stroke="#ff6a45" strokeWidth="3" strokeLinecap="round" />
+          <path d={traveledPath} fill="none" stroke="#d9432f" strokeWidth="3" strokeLinecap="round" />
         ) : null}
 
         {CEFR_BANDS.map((band, i) => {
@@ -101,16 +101,16 @@ export function JourneyCard({ cefrLevel }: { cefrLevel: string | null | undefine
                 // The pin: a filled marker with a halo, so the learner's
                 // own band reads at a glance against five plain dots.
                 <>
-                  <circle cx={x} cy={WAVE_Y[i]} r={9.5} fill="#fff5f1" />
-                  <circle cx={x} cy={WAVE_Y[i]} r={5.5} fill="#ff6a45" />
+                  <circle cx={x} cy={WAVE_Y[i]} r={9.5} fill="#fff3d0" />
+                  <circle cx={x} cy={WAVE_Y[i]} r={5.5} fill="#d9432f" />
                 </>
               ) : (
                 <circle
                   cx={x}
                   cy={WAVE_Y[i]}
                   r={4.5}
-                  fill={isPassed ? "#ff6a45" : "#ffffff"}
-                  stroke={isPassed ? "#ff6a45" : "#dfe3ee"}
+                  fill={isPassed ? "#d9432f" : "#ffffff"}
+                  stroke={isPassed ? "#d9432f" : "#dfe3ee"}
                   strokeWidth={2}
                 />
               )}
@@ -122,7 +122,7 @@ export function JourneyCard({ cefrLevel }: { cefrLevel: string | null | undefine
                 textAnchor="middle"
                 fontSize={isCurrent ? 11 : 10}
                 fontWeight={isCurrent ? 800 : 600}
-                fill={isCurrent ? "#ff6a45" : isPassed ? "#9aa3b2" : "#b7bdc9"}
+                fill={isCurrent ? "#d9432f" : isPassed ? "#9aa3b2" : "#b7bdc9"}
               >
                 {band.id}
               </text>
@@ -230,7 +230,7 @@ export default function StatsSidebar() {
           <ul className="space-y-3">
             {topAchievements.map((item, i) => {
               const done = item.status === "done";
-              const iconBg = !done ? "bg-slate-100 dark:bg-ink-800" : i % 2 === 0 ? "bg-[#fff5f1]" : "bg-brand-50";
+              const iconBg = !done ? "bg-slate-100 dark:bg-ink-800" : i % 2 === 0 ? "bg-[#fff3d0]" : "bg-brand-50";
               const iconColor = !done ? "text-slate-300 dark:text-ink-700" : i % 2 === 0 ? "text-live-500" : "text-brand-500";
               return (
                 <li key={item.title} className="flex items-center gap-2.5">

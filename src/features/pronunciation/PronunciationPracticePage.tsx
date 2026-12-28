@@ -252,7 +252,7 @@ export default function PronunciationPracticePage() {
           <p className="text-sm text-red-300">Microphone recording is not supported in this browser.</p>
         )}
 
-        <p className="text-[13px] font-semibold text-[#93a9d8]">{status}</p>
+        <p className="text-[13px] font-semibold text-[#9fd3c9]">{status}</p>
         {recordingError ? <p className="text-xs text-red-300">{recordingError}</p> : null}
         {analyzeMutation.isError ? (
           <p className="text-xs text-red-300">Scoring failed — tap the orb to try again.</p>

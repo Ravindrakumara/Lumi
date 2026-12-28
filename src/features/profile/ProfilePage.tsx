@@ -17,6 +17,12 @@ import { useAuth } from "../../hooks/useAuth";
 const MIN_AGE = 5;
 const MAX_AGE = 120;
 
+const ABOUT_FIELDS = [
+  ["occupation", "Work or study"],
+  ["interests", "Interests"],
+  ["learning_aim", "Why you are learning"],
+] as const;
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between border-b border-slate-100 py-2.5 text-sm last:border-0 dark:border-ink-800">
@@ -39,6 +45,7 @@ export default function ProfilePage() {
   const [nativeLanguage, setNativeLanguage] = useState("");
   const [programId, setProgramId] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
+  const [about, setAbout] = useState({ occupation: "", interests: "", learning_aim: "" });
   const [ageError, setAgeError] = useState("");
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -50,6 +57,11 @@ export default function ProfilePage() {
     setNativeLanguage(profile.native_language || "");
     setProgramId(profile.program.id);
     setGoals(profile.learning_goals);
+    setAbout({
+      occupation: profile.occupation || "",
+      interests: profile.interests || "",
+      learning_aim: profile.learning_aim || "",
+    });
     setAgeError("");
     setIsEditing(true);
   }
@@ -61,6 +73,7 @@ export default function ProfilePage() {
         native_language: nativeLanguage || undefined,
         program_id: programId || undefined,
         learning_goals: goals,
+        ...about,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile"] });
@@ -145,6 +158,15 @@ export default function ProfilePage() {
           {programOptions.length ? (
             <Select label="Program" value={programId} onChange={setProgramId} options={programOptions} />
           ) : null}
+          {ABOUT_FIELDS.map(([key, label]) => (
+            <FormField
+              key={key}
+              label={label}
+              maxLength={120}
+              value={about[key]}
+              onChange={(e) => setAbout((previous) => ({ ...previous, [key]: e.target.value }))}
+            />
+          ))}
           <div>
             <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-ink-100">
               Learning goals
@@ -169,6 +191,16 @@ export default function ProfilePage() {
             <InfoRow label="Native language" value={profile.native_language || "Not set"} />
             <InfoRow label="Program" value={`${profile.program.name} — ${profile.program.goal}`} />
             <InfoRow label="Preferred voice" value={profile.preferred_voice} />
+          </Card>
+
+          <Card>
+            <p className="mb-1 text-sm font-semibold text-slate-800 dark:text-ink-100">What Lumi knows about you</p>
+            <p className="mb-2 text-xs text-slate-500 dark:text-ink-400">
+              Picked up from your chats to make practice fit your life. Use Edit to change or clear it.
+            </p>
+            {ABOUT_FIELDS.map(([key, label]) => (
+              <InfoRow key={key} label={label} value={profile[key] || "Not known yet"} />
+            ))}
           </Card>
 
           <Card>

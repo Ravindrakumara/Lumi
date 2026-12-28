@@ -1,9 +1,13 @@
-import { HeroMascot, HeroWave } from "../../components/atoms/HeroWave";
+import { useQuery } from "@tanstack/react-query";
+import { profileApi } from "../../api/profileApi";
+import { HeroWave } from "../../components/atoms/HeroWave";
+import LevelPath from "../../components/molecules/LevelPath";
 import ChatWindow from "../../components/organisms/ChatWindow";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function ChatPage() {
   const { user } = useAuth();
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
   const firstName = user?.name?.split(" ")[0] || "there";
 
   return (
@@ -12,13 +16,14 @@ export default function ChatPage() {
         <HeroWave height={220} />
         <div className="relative flex items-center justify-between gap-4">
           <div>
-            <p className="font-display text-[22px] font-extrabold text-white sm:text-[27px]">Hello, {firstName}! 👋</p>
-            <p className="mt-1.5 text-sm text-white/85">You're doing great — let's keep the streak going.</p>
+            <p className="font-display text-[22px] font-extrabold text-sky-ink sm:text-[27px]">Hello, {firstName}! 👋</p>
+            <p className="mt-1.5 text-sm font-bold text-sky-ink">
+              {profile?.cefr_level ? `You're at ${profile.cefr_level}. Keep walking!` : "Let's get started."}
+            </p>
           </div>
-          {/* Decorative only - on a phone the heading needs the width more
-              than the illustration does. */}
+          {/* On a phone the heading needs the width more than the path does. */}
           <div className="hidden shrink-0 sm:block">
-            <HeroMascot size={112} />
+            <LevelPath level={profile?.cefr_level} />
           </div>
         </div>
       </div>

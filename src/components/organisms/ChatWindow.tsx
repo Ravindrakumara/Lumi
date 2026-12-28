@@ -8,6 +8,9 @@ import ChatSessionList from "./ChatSessionList";
 import VoiceCaptions from "../molecules/VoiceCaptions";
 import { useChatSession } from "../../hooks/useChatSession";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
+import { MicrophoneIcon } from "@heroicons/react/24/outline";
+import { speechApi } from "../../api/speechApi";
+import { useAudioRecorder } from "../../hooks/useAudioRecorder";
 
 // Ported from the vanilla app's .quick-actions buttons.
 const QUICK_ACTIONS = ["Yes, let's practice", "Teach me something new", "Not now"];
@@ -38,10 +41,6 @@ export default function ChatWindow() {
   // Which message the speaker button is currently reading, so only that
   // bubble shows "Stop".
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
-  // Verbatim speech-to-text output for the last utterance. Shown on
-  // screen as it happens so a mis-transcription is visible immediately,
-  // rather than only being inferred from a reply about the wrong topic.
-  const [heard, setHeard] = useState<string | null>(null);
 
   const { messages, quotaExceeded, isPending, send, sendAndWaitForReply, speak, stopSpeaking, isSpeaking } =
     useChatSession({
@@ -64,11 +63,34 @@ export default function ChatWindow() {
   // speak" affordance promises.
   const conversation = useVoiceConversation({
     onUtterance: (text) => {
-      setHeard(text);
       return sendAndWaitForReply(text);
     },
     onError: flashError,
   });
+
+  // Dictation: speech goes into the message box so it can be checked and
+  // corrected before sending, unlike the hands-free orb which sends itself.
+  const dictation = useAudioRecorder({ onError: flashError });
+  const [isTranscribing, setIsTranscribing] = useState(false);
+
+  async function toggleDictation() {
+    if (!dictation.isRecording) {
+      await dictation.start();
+      return;
+    }
+    const recording = await dictation.stop();
+    if (!recording) return;
+    setIsTranscribing(true);
+    try {
+      const text = await speechApi.transcribe(recording.blob, recording.mimeType);
+      if (text.trim()) setDraft((previous) => `${previous} ${text}`.trim());
+      else flashError("I didn't catch that. Please try again.");
+    } catch {
+      flashError("Could not turn that into text. Please try again.");
+    } finally {
+      setIsTranscribing(false);
+    }
+  }
 
   useEffect(() => {
     stopRef.current = conversation.stopConversation;
@@ -89,7 +111,6 @@ export default function ChatWindow() {
   }, []);
 
   const phase = conversation.isActive ? conversation.phase : "idle";
-  const lastAssistantMessage = [...messages].reverse().find((m) => m.role === "assistant")?.text ?? null;
   const orbState: OrbState = ORB_STATE[phase] ?? "idle";
 
   return (
@@ -103,7 +124,7 @@ export default function ChatWindow() {
       <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
-        className="flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-[#f2f2f4] p-4 dark:bg-ink-800/40"
+        className="flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-[#fdf3d8] p-4 dark:bg-ink-800/40"
       >
         {messages.map((m, i) => (
           <ChatBubble
@@ -126,11 +147,7 @@ export default function ChatWindow() {
       </div>
 
       {conversation.isActive ? (
-        <VoiceCaptions
-          phase={conversation.phase}
-          heard={heard}
-          reply={phase === "responding" && lastAssistantMessage ? lastAssistantMessage : null}
-        />
+        <VoiceCaptions phase={conversation.phase} />
       ) : null}
       </div>
 
@@ -195,7 +212,6 @@ export default function ChatWindow() {
           onClick={() => {
             if (conversation.isActive) {
               conversation.stopConversation();
-              setHeard(null);
             } else {
               setVoiceError(null);
               conversation.startConversation();
@@ -221,9 +237,32 @@ export default function ChatWindow() {
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={conversation.isActive ? HINT[phase] : "Type your message…"}
+          placeholder={
+            dictation.isRecording
+              ? "Speak now, then tap the microphone again…"
+              : isTranscribing
+                ? "Typing what you said…"
+                : conversation.isActive
+                  ? HINT[phase]
+                  : "Type your message…"
+          }
           className="rounded-[14px] border-slate-200 py-3 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
         />
+        <button
+          type="button"
+          onClick={toggleDictation}
+          disabled={conversation.isActive || isTranscribing || !dictation.isSupported}
+          aria-pressed={dictation.isRecording}
+          aria-label={dictation.isRecording ? "Finish speaking" : "Speak to type"}
+          title={dictation.isRecording ? "Finish speaking" : "Speak to type"}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            dictation.isRecording
+              ? "animate-pulse border-live-500 bg-live-500 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:border-brand-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
+          }`}
+        >
+          <MicrophoneIcon className="h-[18px] w-[18px]" />
+        </button>
         {/* A plain button, not <Button>: its base rounded-lg/px-4 win over
             anything passed in className, which turned this into a rounded
             square instead of the design's circle. */}

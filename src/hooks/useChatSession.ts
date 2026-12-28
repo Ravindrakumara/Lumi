@@ -46,11 +46,15 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
   const { speak, stop: stopSpeaking, isSpeaking } = useVoicePlayback({
     onQuotaExceeded: (message) => {
       addMessage({ role: "assistant", text: `🔒 ${message}` });
+      setQuotaExceeded(true);
+      // Ends the hands-free loop, so the mic does not stay open.
+      onQuotaExceeded?.();
     },
   });
 
   const sendMutation = useMutation({
-    mutationFn: (text: string) => chatApi.send(text, sessionId),
+    mutationFn: ({ text, spoken }: { text: string; spoken: boolean }) =>
+      chatApi.send(text, sessionId, undefined, spoken),
     onSuccess: async (responseText) => {
       // Stored as the model's raw Markdown - ChatBubble escapes and
       // renders it, so nothing here needs to pre-mangle line breaks.
@@ -80,10 +84,10 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
     },
   });
 
-  function send(text: string) {
+  function send(text: string, spoken = false) {
     if (!text.trim() || sendMutation.isPending) return;
     addMessage({ role: "user", text });
-    sendMutation.mutate(text);
+    sendMutation.mutate({ text, spoken });
   }
 
   /** Same send as typed chat, but resolves only once the reply has been
@@ -91,7 +95,8 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
   function sendAndWaitForReply(text: string): Promise<void> {
     return new Promise((resolve) => {
       turnCompleteResolverRef.current = resolve;
-      send(text);
+      // Only the hands-free voice loop waits for a reply.
+      send(text, true);
     });
   }
 

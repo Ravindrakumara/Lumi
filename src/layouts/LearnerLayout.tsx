@@ -15,6 +15,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { profileApi } from "../api/profileApi";
 import { subscriptionApi } from "../api/subscriptionApi";
 import Spinner from "../components/atoms/Spinner";
+import UsageBanner from "../components/molecules/UsageBanner";
 import Sidebar, { type NavItemConfig } from "../components/organisms/Sidebar";
 import StatsSidebar from "../components/organisms/StatsSidebar";
 
@@ -45,6 +46,8 @@ export default function LearnerLayout() {
     queryKey: ["subscription"],
     queryFn: subscriptionApi.getMine,
     enabled: Boolean(profile?.onboarding_completed),
+    // Usage goes up as the learner talks, so keep the banner current.
+    refetchInterval: 15_000,
   });
 
   if (profileLoading || (profile?.onboarding_completed && subscriptionLoading)) {
@@ -70,8 +73,11 @@ export default function LearnerLayout() {
   return (
     <div className="flex h-screen bg-cream dark:bg-ink-950">
       <Sidebar title="Lumi" items={NAV_ITEMS} tone="brand" />
-      <main className="flex-1 overflow-y-auto p-4 pt-20 lg:p-6">
-        <Outlet />
+      <main className="flex min-w-0 flex-1 flex-col p-4 pt-20 lg:p-6">
+        {subscription ? <UsageBanner subscription={subscription} /> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Outlet />
+        </div>
       </main>
       <StatsSidebar />
     </div>

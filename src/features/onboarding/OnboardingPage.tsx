@@ -36,8 +36,10 @@ export default function OnboardingPage() {
         learning_goals: goals,
         onboarding_completed: true,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    onSuccess: (saved) => {
+      // Before navigating: LearnerLayout reads this cache, and the old
+      // profile there would send the learner straight back to this page.
+      queryClient.setQueryData(["profile"], saved);
       navigate("/", { replace: true });
     },
   });

@@ -26,8 +26,10 @@ export const chatApi = {
   deleteSession: (sessionId: string): Promise<void> =>
     client.delete(`/chat/sessions/${sessionId}`).then(() => undefined),
 
-  send: (message: string, sessionId = "default", lessonId?: string): Promise<string> =>
+  // spoken: the message came from speech recognition, so the mentor must not
+  // correct its capitals or punctuation.
+  send: (message: string, sessionId = "default", lessonId?: string, spoken?: boolean): Promise<string> =>
     client
-      .post("/chat", { message, session_id: sessionId, lesson_id: lessonId })
+      .post("/chat", { message, session_id: sessionId, lesson_id: lessonId, spoken })
       .then((r) => r.data.response),
 };

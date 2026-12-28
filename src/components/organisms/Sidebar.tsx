@@ -64,7 +64,7 @@ export default function Sidebar({ title, items, tone = "brand" }: SidebarProps) 
         ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         ${
           isBrand
-            ? "bg-gradient-to-br from-[#4a7cf0] to-[#2748a8] text-white"
+            ? "bg-gradient-to-br from-[#1c7469] to-[#145850] text-white"
             : "border-r border-slate-200 bg-white dark:border-ink-700 dark:bg-ink-900"
         }`}
       >
