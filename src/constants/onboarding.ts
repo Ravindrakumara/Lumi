@@ -1,3 +1,4 @@
+import type { Gender } from "../types";
 import type { SelectOption } from "../components/atoms/Select";
 
 // Predefined, tap-to-select instead of typed - faster for onboarding and
@@ -29,4 +30,9 @@ export const NATIVE_LANGUAGE_OPTIONS: SelectOption[] = [
   { value: "Spanish", label: "Spanish" },
   { value: "French", label: "French" },
   { value: "Other", label: "Other" },
+];
+
+export const GENDER_OPTIONS: { value: Gender; label: string }[] = [
+  { value: "female", label: "Girl or woman" },
+  { value: "male", label: "Boy or man" },
 ];

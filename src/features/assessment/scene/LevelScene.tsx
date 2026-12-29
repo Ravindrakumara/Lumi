@@ -1,4 +1,6 @@
+import type { Stage } from "../../../hooks/useMyProfile";
 import { useEffect, useRef, type RefObject } from "react";
+import "./scene.css";
 import type { Direction, Walker, World } from "./world";
 
 /** Something to be happy about. A new object means a new cheer. */
@@ -10,6 +12,8 @@ export interface Joy {
 
 interface LevelSceneProps {
   walker: Walker | null;
+  /** The learner walks as somebody near their own age. */
+  stage: Stage;
   /** 0 Talk, 1 Read, 2 Type, 3 the top. */
   stop: number;
   /** The learner is in the spoken interview: bring the walker close. */
@@ -31,13 +35,13 @@ const ARROWS: { direction: Direction; label: string; sign: string }[] = [
 
 /** The mountain behind the test. It is only a picture: when 3D cannot run,
  * every part still opens straight away and the test works without it. */
-export default function LevelScene({ walker, stop, talking, levelRef, joy, onReady, onArrive }: LevelSceneProps) {
+export default function LevelScene({ walker, stage, stop, talking, levelRef, joy, onReady, onArrive }: LevelSceneProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<World | null>(null);
   // The world loads later than the page, so it reads the newest values from here.
-  const now = useRef({ walker, stop, talking, onReady, onArrive });
+  const now = useRef({ walker, stage, stop, talking, onReady, onArrive });
   useEffect(() => {
-    now.current = { walker, stop, talking, onReady, onArrive };
+    now.current = { walker, stage, stop, talking, onReady, onArrive };
   });
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export default function LevelScene({ walker, stop, talking, levelRef, joy, onRea
         const world = createWorld(boxRef.current, { level: () => levelRef.current ?? 0 });
         worldRef.current = world;
         const target = now.current.stop;
-        world.pick(now.current.walker);
+        world.pick(now.current.walker, now.current.stage);
         world.talk(now.current.talking);
         world.onReady(() => now.current.onReady());
         world.goTo(target, () => now.current.onArrive(target));
@@ -67,7 +71,7 @@ export default function LevelScene({ walker, stop, talking, levelRef, joy, onRea
     };
   }, [levelRef]);
 
-  useEffect(() => worldRef.current?.pick(walker), [walker]);
+  useEffect(() => worldRef.current?.pick(walker, stage), [walker, stage]);
   useEffect(() => worldRef.current?.talk(talking), [talking]);
   useEffect(() => {
     if (joy) worldRef.current?.cheer(joy.level, joy.big);

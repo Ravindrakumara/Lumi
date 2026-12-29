@@ -5,6 +5,8 @@
  * LevelScene.tsx is the only file that talks to it; see world.d.ts for its API.
  * Walkers: Microsoft Rocketbox, MIT licence (public/level-test/LICENSE.txt). */
 import * as THREE from "three";
+import { addBirds } from "../../home/birds";
+import { addGown } from "../../home/gown";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 
 const FILES="/level-test/";
@@ -214,23 +216,7 @@ export function createWorld(box,{level=()=>0}={}){
     return (q(i,j)*(1-f)+q(i+1,j)*f)*(1-g)+(q(i,j+1)*(1-f)+q(i+1,j+1)*f)*g};
   const cloudAt=(d,t)=>{const y=Math.max(d.y,0),x=d.x/(y+.13),z=d.z/(y+.13),a=t*.0045,b=t*.0018;
     return sm(.47-.07*mood.st,.66-.1*mood.st,texel(x*.055+a,z*.055+b)*.6+texel(x*.16+a*1.7,z*.16+b*1.7)*.28+texel(x*.47+a*2.3,z*.47+b*2.3)*.12)};
-  // night: bats and one owl. Day: small birds
-  const wing=pts=>{const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))));g.rotateX(Math.PI/2);return g};
-  const batWing=wing([[0,.13],[.34,.3],[.62,.24],[1,-.04],[.78,-.02],[.66,-.24],[.5,-.08],[.34,-.3],[.2,-.12],[0,-.2]]),
-    birdWing=wing([[0,.12],[.36,.2],[.72,.1],[1.05,-.1],[.7,-.08],[.34,-.12],[0,-.14]]);
-  const flock=[];for(let i=0;i<13;i++){const bat=i<7,owl=i===7,g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:lin(bat?0x1c1720:owl?0x4a4038:0x2b2a2c),side:THREE.DoubleSide,fog:false});
-    const body=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m);body.scale.set(owl?.15:.09,owl?.14:.08,owl?.34:.22);g.add(body);
-    if(bat)[-1,1].forEach(k=>{const e=new THREE.Mesh(new THREE.ConeGeometry(.035,.12,6),m);e.position.set(k*.05,.1,.17);g.add(e)});
-    else{const t=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,3),m);t.rotation.x=Math.PI/2;t.scale.y=1;t.position.z=-.38;g.add(t)}
-    const wings=[1,-1].map(k=>{const p=new THREE.Group();p.add(new THREE.Mesh(bat?batWing:birdWing,m));p.scale.x=k;g.add(p);return p});
-    g.scale.setScalar(bat?.42+rnd(i+5)*.2:owl?.95:.5);scene.add(g);flock.push({g,wings,bat,owl,night:i<8,s:rnd(i+91)*50})}
-  const fly=(t,c,a)=>flock.forEach((f,i)=>{f.g.visible=f.night?mood.st>.4:mood.st<.4;if(!f.g.visible)return;
-    const q=u=>{const v=u*(f.bat?.55:f.owl?.16:.24)+f.s,wide=f.owl?17:9+i%4*3;
-      const x=Math.sin(v)*wide+(f.bat?Math.sin(v*3.7+i)*1.6:0),z=17+i%3*5+Math.cos(v*.8+i)*7,y=5.2+i%4*1.1+Math.sin(v*1.7)*1.3+(f.bat?Math.sin(v*5.3)*.7:0);
-      return V(c.x+Math.cos(a)*x+Math.sin(a)*z,c.y+y,c.z+Math.sin(a)*x-Math.cos(a)*z)};
-    const p=q(t),n=q(t+.08);f.g.position.copy(p);f.g.rotation.set(0,Math.atan2(n.x-p.x,n.z-p.z),0);
-    const beat=f.bat?Math.sin(t*19+i*2)*.75+.15:Math.sin(t*(f.owl?5:9)+i)*.55*sm(-.3,.4,Math.sin(t*.7+i*2))+.12;
-    f.wings[0].rotation.z=beat;f.wings[1].rotation.z=-beat});
+  const fly=addBirds(scene,{lin,rnd,sm});
   const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a22,1);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;sun.shadow.normalBias=.03;
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:90});scene.add(sun,sun.target);
@@ -242,12 +228,13 @@ export function createWorld(box,{level=()=>0}={}){
 
   // ---- the walker: a real human model with a recorded walk
   const hiker=new THREE.Group();scene.add(hiker);
-  const people={boy:{x:-.48},girl:{x:.48}};let chosen=null,ready=0,whenReady=null;
-  const loaded=()=>{if(++ready===2){if(whenReady)whenReady()}};
-  const tex=n=>{const t=new THREE.TextureLoader().load(FILES+n);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t},skins=pre=>({body:tex(pre+"body.jpg"),head:tex(pre+"head.jpg"),hair:tex(pre+"hair.png")});
-  const fail=()=>loaded(); // the test still works without a walker
-  const bring=(who,model,walkFile,skin,tall)=>new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
-    man.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+  const people={boy:{x:-.48,tall:1.56},girl:{x:.48,tall:1.46},"child-boy":{x:-.42,tall:1.14,child:true},"child-girl":{x:.42,tall:1.12,child:true},"older-boy":{x:-.48,tall:1.55},"older-girl":{x:.48,tall:1.45}};
+  let chosen=null,shown=[],ready=0,whenReady=null; // `shown`: one walker, or a boy and a girl to choose from
+  const allHere=()=>shown.length>0&&shown.every(k=>people[k].done);
+  const loaded=who=>{people[who].done=true;ready++;if(allHere()&&whenReady){const f=whenReady;whenReady=null;f()}};
+  const tex=n=>{const t=new THREE.TextureLoader().load(FILES+n);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t},skins=pre=>({body:tex(pre+"body.jpg"),head:tex(pre+"head.jpg"),hair:pre.startsWith("child")?null:tex(pre+"hair.png")});
+  const bring=(who,model,walkFile,skin,tall)=>{const fail=()=>loaded(who);new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
+    man.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;o.geometry.morphAttributes={};o.updateMorphTargets();
       const dress=m=>{const n=(m.name||"").toLowerCase(),hair=n.includes("opacity");
         return new THREE.MeshStandardMaterial({map:hair?skin.hair:n.includes("head")?skin.head:skin.body,skinning:!!o.isSkinnedMesh,roughness:.82,transparent:hair,alphaTest:hair?.35:0,side:hair?THREE.DoubleSide:THREE.FrontSide})};
       o.material=Array.isArray(o.material)?o.material.map(dress):dress(o.material)});
@@ -267,8 +254,11 @@ export function createWorld(box,{level=()=>0}={}){
       const parts={jaw:bone(/MJaw$/i),head,arm:bone(/R[_ ]?UpperArm$/i),fore:bone(/R[_ ]?Forearm$/i),armL:bone(/L[_ ]?UpperArm$/i),foreL:bone(/L[_ ]?Forearm$/i),spine:bone(/Spine1$/i),smileL:bone(/LMouthCorner$/i),smileR:bone(/RMouthCorner$/i)};
       for(const h of "RL"){const limb=n=>bone(new RegExp("\\b"+h+"[_ ]?"+n+"$|_"+h+"[_ ]?"+n+"$","i"));for(const n of ["Clavicle","Hand","Thigh","Calf","Foot"])parts[h+n]=limb(n);
         for(let a=1;a<5;a++)for(const b of ["","1","2"])parts[h+a+b]=limb("Finger"+a+b)}
-      const spotIn=new THREE.Group();spotIn.add(rig);hiker.add(spotIn);Object.assign(me,{mixer,standAt,parts,group:spotIn});loaded()},undefined,fail)},undefined,fail);
-  bring("boy","boy.fbx","boy-walk.fbx",skins("boy-"),1.56);bring("girl","girl.fbx","girl-walk.fbx",skins("girl-"),1.46);
+      const spotIn=new THREE.Group();spotIn.add(rig);hiker.add(spotIn);if(who==="child-girl")me.dress=addGown(spotIn,parts);Object.assign(me,{mixer,standAt,parts,group:spotIn});loaded(who)},undefined,fail)},undefined,fail)};
+  /** Only the walkers that are needed are loaded. */
+  const pickWalker=(who,stage)=>{const name=k=>stage==="young"?k:stage+"-"+k;chosen=who?name(who):null;shown=who?[chosen]:[name("boy"),name("girl")];
+    for(const k of shown)if(!people[k].asked){people[k].asked=true;bring(k,k+".fbx",(k.endsWith("boy")?"boy":"girl")+"-walk.fbx",skins(k+"-"),people[k].tall)}
+    if(allHere()&&whenReady){const f=whenReady;whenReady=null;f()}};
 
   // ---- talking: jaw, small nods and a hand that moves, laid over the standing pose
   const saved=new Map(),qa=new THREE.Quaternion(),qb=new THREE.Quaternion();let talking=false,talk=0,close=0,voice=0;
@@ -381,12 +371,12 @@ export function createWorld(box,{level=()=>0}={}){
     hiker.rotation.y+=Math.atan2(Math.sin(face-hiker.rotation.y),Math.cos(face-hiker.rotation.y))*Math.min(1,dt*(roaming?10:walking?7:3));
     talk+=((talking&&!walking?1:0)-talk)*Math.min(1,dt*7);close+=((talking&&!walking?1:glad>.05?.8:chosen?0:.85)-close)*(still?1:Math.min(1,dt*2.2));
     {const loud=talking&&level()>.1?1:0;voice+=(loud-voice)*Math.min(1,dt*(loud?12:2.2))}
-    unpose();for(const k in people){const p=people[k];if(!p.mixer)continue;p.group.visible=!chosen||chosen===k;p.group.position.x+=((chosen?0:p.x)-p.group.position.x)*(still?1:Math.min(1,dt*3));
-      if(walking&&p.group.visible)p.mixer.update(dt*speed*(roaming?1.6:1.08));else p.mixer.setTime(p.standAt)}
+    unpose();for(const k in people){const p=people[k];if(!p.mixer)continue;p.group.visible=shown.includes(k);p.group.position.x+=((chosen?0:p.x)-p.group.position.x)*(still?1:Math.min(1,dt*3));
+      if(walking&&p.group.visible)p.mixer.update(dt*speed*(roaming?1.6:1.08)*(p.child?1.3:1));else p.mixer.setTime(p.standAt)}
     const want=SKY[(first+place)%5],k=still?1:Math.min(1,dt*1.3);
     mood.top.lerp(want.top,k);mood.hor.lerp(want.hor,k);mood.sun.lerp(want.sun,k);["p","amb","st","el","az"].forEach(n=>mood[n]+=(want[n]-mood[n])*k);
     toSun.set(Math.sin(mood.az)*Math.cos(mood.el),Math.sin(mood.el),-Math.cos(mood.az)*Math.cos(mood.el));domeU.st.value=mood.st;
-    const cov=cloudAt(toSun,time);mood.cov=cov;domeU.cov.value=cov;sun.color.copy(mood.sun);sun.intensity=mood.p*(1-cov*(.35+.4*mood.st));fly(time,pos,yaw);sun.position.copy(pos).addScaledVector(toSun,45);sun.target.position.copy(pos);
+    const cov=cloudAt(toSun,time);mood.cov=cov;domeU.cov.value=cov;sun.color.copy(mood.sun);sun.intensity=mood.p*(1-cov*(.35+.4*mood.st));fly(time,pos,yaw,(first+place)%5);sun.position.copy(pos).addScaledVector(toSun,45);sun.target.position.copy(pos);
     hemi.intensity=mood.amb*(1-cov*.22*mood.st);hemi.color.copy(mood.top).lerp(mood.hor,.55).multiplyScalar(1.15);
     scene.fog.color.copy(mood.hor).lerp(mood.top,.22);seaMat.color.copy(mood.hor).lerp(new THREE.Color(1,1,1),.4).multiplyScalar(1-mood.st*.45);
     veil.classList.toggle("on",veil.style.opacity>0);
@@ -395,7 +385,7 @@ export function createWorld(box,{level=()=>0}={}){
       for(let i=0;i<p.count;i++){const col=i%27,row=Math.floor(i/27),u=col/26,v=row/8,a=u*7.5-time*8+v*1.1,free=Math.pow(u,.8);
         p.setXYZ(i,-.625+1.25*u*(.93-.05*gust)+.03*free*Math.cos(a),.375-.75*v+.075*free*gust*Math.sin(a*.8+.6)-.16*u*u*(1.15-gust),.2*free*gust*Math.sin(a)+.05*free*Math.sin(a*2.1+v*3));const fold=1+.5*free*gust*Math.cos(a);tint.setXYZ(i,fold,fold,fold)}
       p.needsUpdate=tint.needsUpdate=true;cloth.geometry.computeVertexNormals()}
-    celebrate(glad);if(glad<.01)speak(time);const a=yaw+orbit,dist=(cam.aspect<1?8.5:7.2)*(1-.5*close),e=.17+tilt,cx=pos.x-Math.sin(a)*dist*Math.cos(e),cz=pos.z+Math.cos(a)*dist*Math.cos(e);
+    celebrate(glad);if(glad<.01)speak(time);for(const k of shown)if(people[k].dress)people[k].dress();const a=yaw+orbit,dist=(cam.aspect<1?8.5:7.2)*(1-.5*close),e=.17+tilt,cx=pos.x-Math.sin(a)*dist*Math.cos(e),cz=pos.z+Math.cos(a)*dist*Math.cos(e);
     const cy=Math.max(pos.y+1.05+Math.sin(e)*dist,heightAt(cx,cz)+.5);
     cam.position.set(cx,cy,cz);
     const turnAway=.5-.5*Math.cos(orbit),up=(pitch*(1-turnAway)-6*turnAway)/57.3-tilt;
@@ -408,8 +398,8 @@ export function createWorld(box,{level=()=>0}={}){
   }
   raf=requestAnimationFrame(frame);
   return{
-    pick(w){chosen=w},
-    onReady(f){if(ready>=2)f();else whenReady=f},
+    pick(w,stage){pickWalker(w,stage)},
+    onReady(f){if(allHere())f();else whenReady=f},
     /** Walk to a stop; `arrived` runs when the walker is really there. */
     goTo(i,done){
       if(i===place&&!leg){done();return}

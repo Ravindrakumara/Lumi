@@ -6,7 +6,8 @@ import Button from "../../components/atoms/Button";
 import Select from "../../components/atoms/Select";
 import FormField from "../../components/molecules/FormField";
 import PillMultiSelect from "../../components/molecules/PillMultiSelect";
-import { GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
+import type { Gender } from "../../types";
+import { GENDER_OPTIONS, GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
 
 // Matches the backend's enforced minimum (profiles.age CHECK constraint)
 // - roughly the age a child can meaningfully engage with structured
@@ -20,6 +21,7 @@ export default function OnboardingPage() {
   const queryClient = useQueryClient();
 
   const [age, setAge] = useState("");
+  const [gender, setGender] = useState<Gender | "">("");
   const [nativeLanguage, setNativeLanguage] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [ageError, setAgeError] = useState("");
@@ -32,6 +34,7 @@ export default function OnboardingPage() {
     mutationFn: () =>
       profileApi.update({
         age: age ? Number(age) : undefined,
+        gender: gender || undefined,
         native_language: nativeLanguage || undefined,
         learning_goals: goals,
         onboarding_completed: true,
@@ -81,6 +84,13 @@ export default function OnboardingPage() {
             if (ageError) setAgeError("");
           }}
           error={ageError}
+        />
+
+        <Select
+          label="Gender"
+          value={gender}
+          onChange={(value) => setGender(value as Gender | "")}
+          options={[{ value: "", label: "Select..." }, ...GENDER_OPTIONS]}
         />
 
         <Select

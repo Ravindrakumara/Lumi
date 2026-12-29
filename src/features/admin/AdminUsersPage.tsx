@@ -5,11 +5,15 @@ import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Spinner from "../../components/atoms/Spinner";
 import AdminDataTable, { type Column } from "../../components/organisms/AdminDataTable";
+import { useAuthStore } from "../../store/authStore";
+import DeleteUserDialog from "./DeleteUserDialog";
 import ManageSubscriptionDialog from "./ManageSubscriptionDialog";
 import type { User } from "../../types";
 
 export default function AdminUsersPage() {
   const { data: users, isLoading } = useQuery({ queryKey: ["admin", "users"], queryFn: adminApi.listUsers });
+  const isOwner = useAuthStore((s) => s.user?.admin_role === "root_admin");
+  const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [managingUser, setManagingUser] = useState<User | null>(null);
 
   const columns: Column<User>[] = [
@@ -29,9 +33,21 @@ export default function AdminUsersPage() {
       key: "actions",
       label: "",
       render: (row) => (
-        <Button variant="secondary" onClick={() => setManagingUser(row)}>
-          Manage subscription
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="whitespace-nowrap" onClick={() => setManagingUser(row)}>
+            Manage subscription
+          </Button>
+          {isOwner && !row.is_admin ? (
+            <button
+              type="button"
+              aria-label={`Delete ${row.name}`}
+              onClick={() => setDeletingUser(row)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-ink-800"
+            >
+              Delete
+            </button>
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -45,6 +61,7 @@ export default function AdminUsersPage() {
         <AdminDataTable columns={columns} rows={users || []} getKey={(row) => row.id} emptyMessage="No users yet." />
       )}
 
+      {deletingUser ? <DeleteUserDialog key={deletingUser.id} user={deletingUser} onClose={() => setDeletingUser(null)} /> : null}
       <ManageSubscriptionDialog
         userId={managingUser?.id ?? null}
         userLabel={managingUser ? `${managingUser.name} (${managingUser.email})` : ""}

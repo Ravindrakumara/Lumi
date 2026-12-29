@@ -68,7 +68,6 @@ export default function AdminLoginPage() {
           <AuthForm
             title="Lumi Admin"
             tone="admin"
-            allowRegister={false}
             onLogin={handleLogin}
             onOAuthSuccess={handleOAuthSuccess}
             onOAuthTotpRequired={setPendingToken}

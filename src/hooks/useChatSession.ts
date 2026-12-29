@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { useEffect, useRef } from "react";
 import { chatApi } from "../api/chatApi";
 import { useChatStore } from "../store/chatStore";
+import { usedUp } from "../utils/plans";
 import { useVoicePlayback } from "./useVoicePlayback";
 
 interface UseChatSessionOptions {
@@ -43,7 +43,7 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
     shouldSpeakRef.current = shouldSpeak;
   }, [shouldSpeak]);
 
-  const { speak, stop: stopSpeaking, isSpeaking } = useVoicePlayback({
+  const { speak, stop: stopSpeaking, isSpeaking, levelRef: speechLevelRef } = useVoicePlayback({
     onQuotaExceeded: (message) => {
       addMessage({ role: "assistant", text: `🔒 ${message}` });
       setQuotaExceeded(true);
@@ -64,16 +64,17 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
       // until a reload. Also keeps each card's preview and count current.
       queryClient.invalidateQueries({ queryKey: ["chat", "sessions"] });
       if (shouldSpeakRef.current?.()) await speak(responseText);
+      // After the voice, so its minutes are counted too.
+      queryClient.invalidateQueries({ queryKey: ["practice"] });
+      queryClient.invalidateQueries({ queryKey: ["subscription"] });
       turnCompleteResolverRef.current?.();
       turnCompleteResolverRef.current = null;
     },
     onError: (err) => {
       // A 429 carries the real "daily limit reached" message in the body -
       // show that instead of a generic failure message.
-      const isQuota = isAxiosError(err) && err.response?.status === 429;
-      const text = isQuota
-        ? `🔒 ${err.response?.data?.response || "Daily chat limit reached."}`
-        : "Sorry, something went wrong. Please try again.";
+      const isQuota = usedUp(err);
+      const text = isQuota ? `🔒 ${isQuota}` : "Sorry, something went wrong. Please try again.";
       addMessage({ role: "assistant", text });
       if (isQuota) {
         setQuotaExceeded(true);
@@ -110,5 +111,7 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
     speak,
     stopSpeaking,
     isSpeaking,
+    /** Live 0-1 loudness of Lumi's voice. */
+    speechLevelRef,
   };
 }

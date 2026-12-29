@@ -1,70 +1,124 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { assessmentApi } from "../../api/assessmentApi";
+import { levelTestApi } from "../../api/levelTestApi";
+import { profileApi } from "../../api/profileApi";
 import { progressApi } from "../../api/progressApi";
-import Badge from "../../components/atoms/Badge";
-import Card from "../../components/atoms/Card";
-import PageHeader from "../../components/atoms/PageHeader";
-import { JourneySnapshot } from "../../components/organisms/StatsSidebar";
-import Spinner from "../../components/atoms/Spinner";
-import ProgressBar from "../../components/molecules/ProgressBar";
+import { BANDS, BAND_NAMES } from "../../constants/cefr";
 
 export default function ProgressPage() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["progress"],
-    queryFn: () => progressApi.summary(),
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
+  const { data: progress, isError } = useQuery({ queryKey: ["progress"], queryFn: () => progressApi.summary() });
+  const { data: interview } = useQuery({ queryKey: ["assessment", "latest"], queryFn: assessmentApi.latest });
+  const { data: written } = useQuery({ queryKey: ["level-test", "skills"], queryFn: levelTestApi.skills });
+  const { data: achievements } = useQuery({
+    queryKey: ["achievements"],
+    queryFn: () => progressApi.achievements(),
   });
 
-  if (isLoading) return <Spinner />;
-  if (!data) return null;
-
-  const { summary, lessons, recommendations } = data;
+  const level = profile?.cefr_level ?? "";
+  const above = BANDS[BANDS.indexOf(level) + 1];
+  const listening = interview?.listening?.score;
+  const skills: [string, string | null | undefined][] = [
+    ["Speaking", interview?.cefr_level],
+    ["Listening", listening ? BANDS[listening - 1] : null],
+    ["Reading", written?.reading],
+    ["Writing", written?.typing],
+  ];
+  const summary = progress?.summary;
+  const weak = progress?.recommendations.weak_topics ?? [];
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Progress" subtitle="Every lesson you've started, and how far you've got." />
+    <>
+      <section className="hm-panel">
+        <h2>
+          {level} {BAND_NAMES[level]}
+        </h2>
+        <p className="hm-soft">
+          {above ? `The gold road is behind you. ${above} is your next stop.` : "You are at the top of the mountain."}
+        </p>
+        {skills.map(([name, band]) => (
+          <div key={name} className="hm-skill">
+            <span>{name}</span>
+            <span className="hm-bar">
+              <i style={{ width: `${band ? ((BANDS.indexOf(band) + 1) / BANDS.length) * 100 : 0}%` }} />
+            </span>
+            <b>{band ?? "Not tested"}</b>
+          </div>
+        ))}
+        <Link to="/assessment" className="hm-go mt-5">
+          Take the level test again
+        </Link>
+      </section>
 
-      {/* On lg+ these already sit in the right sidebar; below that the
-          sidebar is hidden, and this is the only way to reach them. */}
-      <div className="lg:hidden">
-        <JourneySnapshot />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {(
-          [
-            ["Started", summary.lessons_started],
-            ["Completed", summary.lessons_completed],
-            ["Score", `${summary.total_score}/${summary.total_max_score}`],
-            ["Accuracy", `${summary.accuracy_rate}%`],
-          ] as [string, string | number][]
-        ).map(([label, value]) => (
-          <Card key={label} className="text-center">
-            <p className="font-display text-[22px] font-extrabold text-ink-900 dark:text-ink-100">{value}</p>
-            <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-ink-400">
-              {label}
+      <section className="hm-panel">
+        <h2>Your lessons</h2>
+        {isError ? <p className="hm-soft">Your results could not be loaded. Please try again.</p> : null}
+        {summary ? (
+          <>
+            <dl className="hm-facts">
+              <div>
+                <dt>Finished</dt>
+                <dd>{summary.lessons_completed}</dd>
+              </div>
+              <div>
+                <dt>Accuracy</dt>
+                <dd>{summary.accuracy_rate}%</dd>
+              </div>
+              <div>
+                <dt>Points</dt>
+                <dd>{summary.total_score}</dd>
+              </div>
+            </dl>
+            <p className="hm-soft mt-3">
+              {summary.lessons_started === 0
+                ? "Finish your first lesson to see your results here."
+                : weak.length
+                  ? `Work on next: ${weak.join(", ")}.`
+                  : "No weak topics right now. Keep going!"}
             </p>
-          </Card>
-        ))}
-      </div>
+          </>
+        ) : null}
+        {progress?.lessons.length ? (
+          <details className="mt-2">
+            <summary className="hm-line cursor-pointer">See every lesson</summary>
+            <ul className="hm-list mt-2">
+              {progress.lessons.map((item) => (
+                <li key={item.lesson_id}>
+                  <Link to={`/lessons/${item.lesson_id}`} className="hm-item">
+                    <span>
+                      {item.title}
+                      <small>
+                        {item.is_completed ? "Done" : "Started"}, {item.score} of {item.max_score} points
+                      </small>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </section>
 
-      <div className="space-y-3">
-        {lessons.map((item) => (
-          <Card key={item.lesson_id}>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-medium text-slate-900 dark:text-ink-100">{item.title}</span>
-              <Badge tone={item.is_completed ? "success" : "neutral"}>
-                {item.is_completed ? "Completed" : "In progress"}
-              </Badge>
-            </div>
-            <ProgressBar value={item.score} max={item.max_score || 1} />
-          </Card>
-        ))}
-      </div>
-
-      {recommendations?.next_lesson ? (
-        <div className="rounded-2xl bg-brand-50 p-4 text-sm text-brand-700 dark:bg-brand-500/10 dark:text-brand-100">
-          Next up: <strong>{recommendations.next_lesson.title}</strong> ({recommendations.next_lesson.level})
-        </div>
+      {achievements?.length ? (
+        <section className="hm-panel">
+          <h2>Achievements</h2>
+          <ul className="hm-list mt-3">
+            {achievements.map((item) => (
+              <li key={item.title} className={`hm-item ${item.status === "done" ? "" : "hm-later"}`}>
+                <span className={`hm-star ${item.status === "done" ? "hm-won" : ""}`} aria-hidden="true">
+                  ★
+                </span>
+                <span>
+                  {item.title}
+                  <small>{item.description}</small>
+                </span>
+                <b>{item.status === "done" ? "Won" : item.progress}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
-    </div>
+    </>
   );
 }

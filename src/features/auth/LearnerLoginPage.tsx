@@ -1,53 +1,113 @@
-import { SparklesIcon } from "@heroicons/react/24/outline";
-import { useNavigate } from "react-router-dom";
-import AuthForm from "../../components/organisms/AuthForm";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../../components/organisms/GoogleSignInButton";
 import { useAuth } from "../../hooks/useAuth";
+import "../home/home.css";
 
+/** Log in at /login and sign up at /signup: one page, so typed text is kept
+ * when a learner moves between the two. */
 export default function LearnerLoginPage() {
   const navigate = useNavigate();
+  const isNew = useLocation().pathname === "/signup";
   const { login, loginPending, loginError, register, registerPending, registerError } = useAuth();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [googleError, setGoogleError] = useState("");
 
-  async function handleLogin(values: { email: string; password: string }) {
-    await login(values);
-    navigate("/", { replace: true });
-  }
+  const goHome = () => navigate("/", { replace: true });
+  const pending = loginPending || registerPending;
+  const failure = isNew ? registerError : loginError;
+  // The server explains most problems itself, but not a lost connection.
+  const detail = failure?.response?.data?.detail;
+  const error = failure
+    ? typeof detail === "string"
+      ? detail
+      : failure.response
+        ? "Please check what you typed and try again."
+        : "Lumi cannot be reached. Check your internet and try again."
+    : googleError;
 
-  async function handleRegister(values: { email: string; name: string; password: string }) {
-    await register(values);
-    navigate("/", { replace: true });
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setGoogleError("");
+    try {
+      if (isNew) {
+        await register({ email, name: name.trim(), password });
+      } else {
+        const result = await login({ email, password });
+        if ("totp_required" in result) {
+          setGoogleError("This account needs one more check. Please use the admin login page.");
+          return;
+        }
+      }
+    } catch {
+      return; // shown above the button
+    }
+    goHome();
   }
 
   return (
-    <div className="flex min-h-screen">
-      <div className="hidden flex-1 flex-col justify-between bg-gradient-to-br from-brand-600 to-brand-700 p-12 text-white lg:flex">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <SparklesIcon className="h-6 w-6" />
-          Lumi
-        </div>
-        <div>
-          <h2 className="mb-3 text-3xl font-bold leading-tight">
-            Learn English with an AI mentor that adapts to you.
-          </h2>
-          <p className="max-w-md text-brand-100">
-            Chat, take lessons, track your progress, and practice speaking — with a natural voice
-            that works online or fully offline.
-          </p>
-        </div>
-        <p className="text-sm text-brand-100/70">© {new Date().getFullYear()} Lumi</p>
+    <div className="au">
+      <div className="au-words">
+        <strong>Lumi</strong>
+        <p>Speak English, one step at a time.</p>
       </div>
 
-      <div className="flex flex-1 items-center justify-center bg-slate-50 p-6">
-        <AuthForm
-          title="Log in to Lumi"
-          tone="primary"
-          allowRegister
-          onLogin={handleLogin}
-          onRegister={handleRegister}
-          onOAuthSuccess={() => navigate("/", { replace: true })}
-          pending={loginPending || registerPending}
-          error={loginError?.response?.data?.detail || registerError?.response?.data?.detail}
-        />
-      </div>
+      <main className="au-card">
+        <h1>{isNew ? "Create your account" : "Welcome back"}</h1>
+        <form onSubmit={handleSubmit}>
+          {isNew ? (
+            <label className="au-field">
+              Your name
+              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
+            </label>
+          ) : null}
+          <label className="au-field">
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label className="au-field">
+            Password
+            <input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={isNew ? "new-password" : "current-password"}
+              minLength={6}
+              required
+            />
+            {isNew ? <small>Use 6 letters or numbers, or more.</small> : null}
+          </label>
+          <button type="button" className="hm-line" onClick={() => setShowPassword(!showPassword)}>
+            {showPassword ? "Hide password" : "Show password"}
+          </button>
+
+          {error ? (
+            <p role="alert" className="au-error">
+              {error}
+            </p>
+          ) : null}
+
+          <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending}>
+            {pending ? "Please wait…" : isNew ? "Create account" : "Log in"}
+          </button>
+        </form>
+        <GoogleSignInButton onSuccess={goHome} onError={setGoogleError} />
+        <p className="mt-3 text-center">
+          {isNew ? "Do you have an account? " : "Are you new here? "}
+          <Link to={isNew ? "/login" : "/signup"} className="hm-line" onClick={() => setGoogleError("")}>
+            {isNew ? "Log in" : "Create an account"}
+          </Link>
+        </p>
+      </main>
     </div>
   );
 }

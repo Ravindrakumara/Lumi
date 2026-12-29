@@ -19,6 +19,21 @@ export interface AdminLessonSummary {
   duration_minutes: number;
   exercise_count: number;
   max_score: number;
+  /** Learners cannot see a draft. */
+  is_draft: boolean;
+}
+
+export interface AdminLessonDetail extends AdminLessonSummary {
+  examples: string[];
+  key_points: string[];
+  exercises: {
+    id: string;
+    question: string;
+    choices?: string[] | null;
+    correct_answer: string;
+    alternative_answers?: string[];
+    explanation: string;
+  }[];
 }
 
 export interface LessonMaterialDocument {
@@ -43,10 +58,13 @@ export interface CreateLessonRequest {
   sequence?: number | string | null;
 }
 
-export type UpdateLessonRequest = Partial<Omit<CreateLessonRequest, "id">>;
+export type UpdateLessonRequest = Partial<Omit<CreateLessonRequest, "id">> & { is_draft?: boolean };
 
 export const adminLessonsApi = {
   list: (): Promise<AdminLessonSummary[]> => client.get("/admin/lessons").then((r) => r.data.lessons),
+
+  read: (lessonId: string): Promise<AdminLessonDetail> =>
+    client.get(`/admin/lessons/${lessonId}`).then((r) => r.data),
 
   create: (body: CreateLessonRequest): Promise<AdminLessonSummary> =>
     client.post("/admin/lessons", body).then((r) => r.data),

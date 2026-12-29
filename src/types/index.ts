@@ -109,10 +109,17 @@ export interface ExerciseResult {
 export interface VocabularyWord {
   word: string;
   topic: string;
-  level: LessonLevel;
+  cefr_level: string | null;
+  lesson_id: string;
   lesson_title: string;
   meaning: string;
+  /** The full sentence, or "" when the word was an answer on its own. */
   example: string;
+  /** Dictionary symbols, British and American. */
+  uk: string | null;
+  us: string | null;
+  /** An easy spelling with the strong part in capitals: "in-fer-MAY-shun". */
+  say: string | null;
 }
 
 export interface Achievement {
@@ -195,6 +202,8 @@ export interface Program {
   goal: string;
 }
 
+export type Gender = "female" | "male";
+
 export interface Profile {
   occupation?: string | null;
   interests?: string | null;
@@ -206,9 +215,17 @@ export interface Profile {
   native_language: string | null;
   program: Program;
   learning_goals: string[];
+  gender: Gender | null;
+  /** Who walks the road; follows gender when that is set. */
+  walker: "girl" | "boy" | null;
   preferred_voice: string;
   timezone: string;
   onboarding_completed: boolean;
+  daily_talk_minutes: number;
+  email_messages: boolean;
+  phone_messages: boolean;
+  /** Their own time, for example "18:00". */
+  reminder_time: string;
   // Set by the Adaptive Assessment Engine, null until the first
   // assessment completes - LearnerLayout uses this to gate the
   // dashboard behind /assessment, same as onboarding_completed.
@@ -230,78 +247,55 @@ export interface ProfileUpdateRequest {
   native_language?: string;
   program_id?: string;
   learning_goals?: string[];
+  gender?: Gender;
+  walker?: "girl" | "boy";
   preferred_voice?: string;
   timezone?: string;
+  daily_talk_minutes?: number;
+  email_messages?: boolean;
+  phone_messages?: boolean;
+  reminder_time?: string;
   onboarding_completed?: boolean;
-}
-
-// --- Pronunciation analysis (see web/analysis_routes.py) --------------
-
-export interface PronunciationResult {
-  score: number;
-  distance: number;
-  acoustic_distance: number;
-  differences: {
-    word_distance: number;
-    phoneme_distance: number;
-    word_error_rate: number;
-    phoneme_error_rate: number;
-    errors: unknown[];
-    feedback: string;
-    transcribe: string;
-  };
-  /** Per-word IPA: what the sound should have been vs what was heard.
-   * The diagnostic part - the scorer always computed it, the page used
-   * to show only an aggregate percentage. */
-  word_detail: { word: string; expected: string; heard: string; ok: boolean }[];
-  /** OpenPronounce's own feedback, kept for debugging. It contradicts
-   * its own score when word alignment fails, so `feedback` above is
-   * computed instead - see domain/models/pronunciation_report.py. */
-  raw_feedback?: string;
-  /** The sound to practise next, from the phoneme-level diff. */
-  weak_sound: { sound: string; expected: string; heard: string; occurrences: number; words: string[] } | null;
-  phoneme_errors: { expected: string; heard: string; word: string; kind: string }[];
-  /** Present when the attempt came from a session part. `not_measured`
-   * names the dimensions nothing evaluated - stress and intonation - so
-   * the UI can never show a score the engine did not produce. */
-  part_result: {
-    phoneme_accuracy: number;
-    passed: boolean;
-    threshold: number;
-    measures: string[];
-    not_measured: string[];
-  } | null;
-  audio?: { trimmed: boolean; original_seconds: number; trimmed_seconds: number; removed_seconds: number };
 }
 
 // --- Subscription (see web/subscription_routes.py) ---------------------
 
-export interface Tier {
-  id: string;
+/** An empty limit means no limit. */
+export interface PlanInput {
   name: string;
-  chat_messages_per_day: number;
-  voice_minutes_per_day: number;
+  monthly_price_cents: number;
+  currency: string;
+  resets: "day" | "month";
+  is_open: boolean;
+  talk_tokens: number | null;
+  lesson_tokens: number | null;
+  paper_tokens: number | null;
+  pronunciation_tries: number | null;
+  voice_minutes: number | null;
 }
 
-export interface UsageToday {
-  chat_messages_used: number;
-  chat_messages_limit: number;
-  voice_minutes_used: number;
-  voice_minutes_limit: number;
+export interface Tier extends PlanInput {
+  id: string;
+}
+
+export interface ServiceUse {
+  key: "talk" | "lesson" | "paper" | "pronunciation" | "voice";
+  name: string;
+  unit: "tokens" | "tries" | "minutes";
+  used: number;
+  limit: number | null;
 }
 
 export interface Subscription {
   tier: Tier;
-  usage_today: UsageToday;
-  accessible_program_ids: string[];
+  services: ServiceUse[];
   plan_selected: boolean;
   upgrade_requested: boolean;
+  requested_tier_id: string | null;
 }
 
 export interface AdminSubscriptionUpdateRequest {
-  tier_id?: string;
-  chat_messages_per_day_override?: number;
-  voice_minutes_per_day_override?: number;
+  tier_id: string;
 }
 
 export interface PlanSelectionRequest {

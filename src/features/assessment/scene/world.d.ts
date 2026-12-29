@@ -1,10 +1,12 @@
+import type { Stage } from "../../../hooks/useMyProfile";
+
 export type Walker = "boy" | "girl";
 export type Direction = "up" | "down" | "left" | "right";
 
 export interface World {
   /** Who walks for the learner. null shows both, side by side. */
-  pick(walker: Walker | null): void;
-  /** Runs once both walkers are loaded (or have failed to load). */
+  pick(walker: Walker | null, stage: Stage): void;
+  /** Runs once the walkers on the screen are loaded (or have failed to load). */
   onReady(run: () => void): void;
   /** Walk to a stop: 0 Talk, 1 Read, 2 Type, 3 the top. */
   goTo(stop: number, arrived: () => void): void;

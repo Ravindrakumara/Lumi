@@ -6,55 +6,39 @@ import GoogleSignInButton from "./GoogleSignInButton";
 interface AuthFormProps {
   title: string;
   tone?: ButtonVariant;
-  allowRegister?: boolean;
   onLogin: (values: { email: string; password: string }) => void;
-  onRegister?: (values: { email: string; name: string; password: string }) => void;
   // Fired after a successful Google sign-in (the token is already stored -
-  // see GoogleSignInButton). Each page does its own post-login logic here
-  // (learner just navigates; admin also re-checks is_admin), same as it
-  // already does after a password login.
+  // see GoogleSignInButton). The page does its own post-login checks here,
+  // same as after a password login.
   onOAuthSuccess?: () => void;
   onOAuthTotpRequired?: (pendingToken: string) => void;
   pending?: boolean;
   error?: string;
 }
 
-/** Shared login/register form for both portals.
- * allowRegister=false (admin portal) hides the register toggle entirely -
- * a root admin account should never be self-service signup. */
+/** The admin login form. There is no sign-up here on purpose: an admin account
+ * should never be self-service. Learners have LearnerLoginPage. */
 export default function AuthForm({
   title,
   tone = "primary",
-  allowRegister = false,
   onLogin,
-  onRegister,
   onOAuthSuccess,
   onOAuthTotpRequired,
   pending,
   error,
 }: AuthFormProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [oauthError, setOauthError] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (mode === "register") {
-      onRegister?.({ email, name, password });
-    } else {
-      onLogin({ email, password });
-    }
+    onLogin({ email, password });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow-lg">
-      <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-
-      {mode === "register" ? (
-        <FormField label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-      ) : null}
+    <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow-lg dark:bg-ink-900">
+      <h1 className="text-xl font-bold text-slate-900 dark:text-ink-100">{title}</h1>
 
       <FormField
         label="Email"
@@ -75,18 +59,8 @@ export default function AuthForm({
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
       <Button type="submit" variant={tone} loading={pending} className="w-full">
-        {mode === "register" ? "Create account" : "Log in"}
+        Log in
       </Button>
-
-      {allowRegister ? (
-        <button
-          type="button"
-          className="w-full text-center text-sm text-slate-500 hover:underline"
-          onClick={() => setMode(mode === "login" ? "register" : "login")}
-        >
-          {mode === "login" ? "Need an account? Register" : "Already have an account? Log in"}
-        </button>
-      ) : null}
 
       {onOAuthSuccess ? (
         <>

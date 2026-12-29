@@ -8,12 +8,15 @@ import AdminDataTable, { type Column } from "../../components/organisms/AdminDat
 import CreateLessonDialog from "./CreateLessonDialog";
 import EditLessonDialog from "./EditLessonDialog";
 import LessonMaterialDialog from "./LessonMaterialDialog";
+import ReadLessonDialog from "./ReadLessonDialog";
 
 export default function AdminLessonsPage() {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [materialLesson, setMaterialLesson] = useState<AdminLessonSummary | null>(null);
   const [editLesson, setEditLesson] = useState<AdminLessonSummary | null>(null);
+
+  const [readLesson, setReadLesson] = useState<string | null>(null);
 
   const { data: lessons, isLoading } = useQuery({
     queryKey: ["admin", "lessons"],
@@ -41,7 +44,16 @@ export default function AdminLessonsPage() {
           </span>
         ),
     },
-    { key: "title", label: "Title" },
+    {
+      key: "title",
+      label: "Title",
+      render: (row) => (
+        <span className="flex flex-wrap items-center gap-2">
+          {row.title}
+          {row.is_draft ? <Badge tone="warning">Draft</Badge> : null}
+        </span>
+      ),
+    },
     {
       key: "cefr_level",
       label: "CEFR",
@@ -62,6 +74,9 @@ export default function AdminLessonsPage() {
       label: "",
       render: (row) => (
         <div className="flex justify-end gap-2">
+          <Button variant={row.is_draft ? "primary" : "secondary"} onClick={() => setReadLesson(row.id)}>
+            {row.is_draft ? "Check" : "Read"}
+          </Button>
           <Button variant="secondary" onClick={() => setEditLesson(row)}>
             Edit
           </Button>
@@ -106,6 +121,7 @@ export default function AdminLessonsPage() {
       )}
 
       <CreateLessonDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      <ReadLessonDialog lessonId={readLesson} onClose={() => setReadLesson(null)} />
       <EditLessonDialog lesson={editLesson} onClose={() => setEditLesson(null)} />
       <LessonMaterialDialog
         lessonId={materialLesson?.id ?? null}

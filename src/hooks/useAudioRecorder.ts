@@ -3,13 +3,16 @@ import { useVoiceActivityDetection } from "./useVoiceActivityDetection";
 
 interface UseAudioRecorderOptions {
   onError?: (message: string) => void;
+  /** The learner has spoken and then been quiet for `silenceMs`. */
+  onSilence?: () => void;
+  silenceMs?: number;
 }
 
 /** Records real audio via MediaRecorder (for uploading to the backend,
  * e.g. /api/analysis/pronunciation) - a different capture path from
  * useSpeechInput, which only gets browser-transcribed text, never the
  * raw audio itself. */
-export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
+export function useAudioRecorder({ onError, onSilence, silenceMs }: UseAudioRecorderOptions = {}) {
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -18,10 +21,11 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
   // levelRef). A ref rather than state: this updates every animation
   // frame, and setState at 60fps would re-render the whole page.
   const levelRef = useRef(0);
-  // Reused rather than writing a second RMS loop. Only the level reading
-  // is wanted here - this surface stops when the learner taps, not when
-  // they go quiet, so the silence callback is deliberately a no-op.
+  // Reused rather than writing a second RMS loop.
   const meter = useVoiceActivityDetection();
+
+  const onSilenceRef = useRef(onSilence);
+  onSilenceRef.current = onSilence;
 
   const start = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -42,7 +46,8 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       mediaRecorderRef.current = recorder;
       recorder.start();
       meter.start(stream, {
-        onSilenceAfterSpeech: () => {},
+        onSilenceAfterSpeech: () => onSilenceRef.current?.(),
+        silenceDurationMs: silenceMs,
         onLevel: (level) => {
           levelRef.current = level;
         },
@@ -52,7 +57,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       const message = err instanceof Error ? err.message : String(err);
       onError?.(`Could not access microphone: ${message}`);
     }
-  }, [onError]);
+  }, [onError, silenceMs]);
 
   const meterRef = useRef(meter);
   meterRef.current = meter;

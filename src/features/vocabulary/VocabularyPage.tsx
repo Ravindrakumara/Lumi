@@ -1,53 +1,188 @@
 import { useQuery } from "@tanstack/react-query";
-import { SpeakerWaveIcon } from "@heroicons/react/24/solid";
+import { SpeakerWaveIcon, StopIcon } from "@heroicons/react/24/solid";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { lessonsApi } from "../../api/lessonsApi";
+import Button from "../../components/atoms/Button";
 import PageHeader from "../../components/atoms/PageHeader";
 import Spinner from "../../components/atoms/Spinner";
+import { useVoicePlayback } from "../../hooks/useVoicePlayback";
+import type { VocabularyWord } from "../../types";
+
+const NOTE = "text-[15px] text-slate-600 dark:text-ink-400";
+const ACCENTS = [
+  ["uk", "UK", "British"],
+  ["us", "US", "American"],
+] as const;
+
+/** Plays the stored sound of one word at a time. */
+function useWordSound(onError: (message: string) => void) {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const turn = useRef(0);
+
+  function stop() {
+    turn.current += 1;
+    audio.current?.pause();
+    audio.current = null;
+    setPlaying(null);
+  }
+  useEffect(
+    () => () => {
+      turn.current += 1;
+      audio.current?.pause();
+    },
+    []
+  );
+
+  async function play(word: string, accent: "uk" | "us") {
+    stop();
+    const mine = turn.current;
+    setPlaying(`${word} ${accent}`);
+    try {
+      const url = URL.createObjectURL(await lessonsApi.wordSound(word, accent));
+      if (mine === turn.current) {
+        const sound = new Audio(url);
+        audio.current = sound;
+        await new Promise<void>((done, failed) => {
+          sound.onended = sound.onpause = () => done();
+          sound.onerror = () => failed(new Error("sound"));
+          sound.play().catch(failed);
+        });
+      }
+      URL.revokeObjectURL(url);
+    } catch {
+      if (mine === turn.current) onError("The sound could not be played. Please try again.");
+    }
+    if (mine === turn.current) setPlaying(null);
+  }
+
+  return { playing, play, stop };
+}
+
+function SoundButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  const Icon = on ? StopIcon : SpeakerWaveIcon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={on ? "Stop" : label}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+        on
+          ? "bg-brand-500 text-white"
+          : "bg-brand-50 text-brand-500 hover:bg-brand-100 dark:bg-ink-800 dark:hover:bg-ink-700"
+      }`}
+    >
+      <Icon className="h-5 w-5" />
+    </button>
+  );
+}
 
 export default function VocabularyPage() {
-  const { data: words, isLoading } = useQuery({
-    queryKey: ["vocabulary"],
-    queryFn: () => lessonsApi.vocabulary(),
-  });
+  const { data: words, isLoading, isError } = useQuery({ queryKey: ["vocabulary"], queryFn: lessonsApi.vocabulary });
+  const [problem, setProblem] = useState("");
+  const [sentence, setSentence] = useState<string | null>(null);
+  const { speak, stop: stopSentence, isSpeaking } = useVoicePlayback({ onQuotaExceeded: setProblem });
+  const sound = useWordSound(setProblem);
+
+  function sayWord(word: string, accent: "uk" | "us") {
+    setProblem("");
+    stopSentence();
+    if (sound.playing === `${word} ${accent}`) sound.stop();
+    else sound.play(word, accent);
+  }
+
+  function saySentence({ word, example }: VocabularyWord) {
+    setProblem("");
+    sound.stop();
+    if (isSpeaking && sentence === word) return stopSentence();
+    setSentence(word);
+    speak(example);
+  }
 
   if (isLoading) return <Spinner />;
 
   return (
     <div className="flex flex-col gap-[18px]">
-      <PageHeader title="Your words" subtitle="Words you've met in lessons and chat, kept for review." />
+      <PageHeader
+        title="Your words"
+        subtitle="Words from the lessons you have done. Press UK or US to hear a word clearly, then slowly."
+      />
+      {problem ? (
+        <p role="alert" className="rounded-xl bg-[#fff3d0] px-4 py-3 text-[15px] font-bold text-[#7c2d12]">
+          {problem}
+        </p>
+      ) : null}
 
-      {!words?.length ? (
-        <p className="text-sm text-slate-500 dark:text-ink-400">No vocabulary collected yet — it fills in as you work through lessons.</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {words.map((word) => (
-            <div
-              key={word.word}
-              className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-[18px] dark:border-ink-700 dark:bg-ink-900"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-[17px] font-extrabold text-ink-900 dark:text-ink-100">
-                  {word.word}
-                </span>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-50 dark:bg-ink-800">
-                  <SpeakerWaveIcon className="h-3.5 w-3.5 text-brand-500" />
-                </span>
-              </div>
-              <div className="flex gap-1.5">
-                <span className="rounded-[10px] bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500 dark:bg-ink-800 dark:text-ink-400">
-                  {word.topic}
-                </span>
-                <span className="rounded-[10px] bg-brand-50 px-2 py-0.5 text-[10.5px] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-live-500">
-                  {word.level}
-                </span>
-              </div>
-              <p className="text-[13px] leading-relaxed text-slate-600 dark:text-ink-400">{word.meaning}</p>
-              <p className="text-[12.5px] italic leading-relaxed text-slate-400 dark:text-ink-400">
-                &ldquo;{word.example}&rdquo;
-              </p>
-            </div>
-          ))}
+      {isError ? (
+        <p role="alert" className={NOTE}>
+          Your words could not be loaded. Please try again.
+        </p>
+      ) : !words?.length ? (
+        <div className="flex flex-col items-start gap-4">
+          <p className={NOTE}>You have no words yet. Do a lesson, and its words will be here.</p>
+          <Link to="/lessons">
+            <Button>See your lessons</Button>
+          </Link>
         </div>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {words.map((item) => (
+            <li
+              key={item.word}
+              className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-[18px] dark:border-ink-700 dark:bg-ink-900"
+            >
+              <div>
+                <h2 className="break-words font-display text-[22px] font-extrabold leading-tight text-ink-900 dark:text-ink-100">
+                  {item.word}
+                </h2>
+                {item.say ? (
+                  <p className="text-[15px] text-slate-600 dark:text-ink-400">
+                    Say: <b className="text-ink-900 dark:text-ink-100">{item.say}</b>
+                  </p>
+                ) : null}
+              </div>
+
+              {item.uk ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {ACCENTS.map(([accent, short, long]) => (
+                    <div key={accent} className="flex items-center gap-2">
+                      <SoundButton
+                        on={sound.playing === `${item.word} ${accent}`}
+                        label={`Hear ${item.word} in ${long} English`}
+                        onClick={() => sayWord(item.word, accent)}
+                      />
+                      <span className="text-[15px] leading-tight text-ink-900 dark:text-ink-100">
+                        <b className="block text-[13px] text-slate-600 dark:text-ink-400">{short}</b>
+                        {/* System fonts have every dictionary symbol; Lumi's own font does not. */}
+                        <span className="font-[system-ui,'DejaVu_Sans',sans-serif]">/{item[accent]}/</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {item.example ? (
+                <div className="flex items-center gap-2">
+                  <SoundButton
+                    on={isSpeaking && sentence === item.word}
+                    label="Hear the sentence"
+                    onClick={() => saySentence(item)}
+                  />
+                  <p className="text-[15px] leading-relaxed text-ink-900 dark:text-ink-100">{item.example}</p>
+                </div>
+              ) : null}
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-ink-400">{item.meaning}</p>
+              <Link
+                to={`/lessons/${item.lesson_id}`}
+                className="mt-auto text-[13px] font-bold text-brand-700 hover:underline dark:text-live-500"
+              >
+                {item.cefr_level ? `${item.cefr_level} · ` : ""}
+                {item.lesson_title}
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

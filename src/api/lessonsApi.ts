@@ -51,6 +51,12 @@ export const lessonsApi = {
       .post(`/lessons/${lessonId}/submit`, { exercise_id: exerciseId, answer })
       .then((r) => r.data),
 
-  vocabulary: (level = ""): Promise<VocabularyWord[]> =>
-    client.get("/vocabulary", { params: level ? { level } : {} }).then((r) => r.data.vocabulary),
+  /** The words this learner has met in their own lessons. */
+  vocabulary: (): Promise<VocabularyWord[]> => client.get("/vocabulary").then((r) => r.data.vocabulary),
+
+  /** One word, said clearly and then slowly. */
+  wordSound: (word: string, accent: "uk" | "us"): Promise<Blob> =>
+    client
+      .get(`/vocabulary/${encodeURIComponent(word)}/sound`, { params: { accent }, responseType: "blob" })
+      .then((r) => r.data),
 };

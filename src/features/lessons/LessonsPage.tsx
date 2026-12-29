@@ -3,25 +3,12 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { lessonsApi } from "../../api/lessonsApi";
 import { profileApi } from "../../api/profileApi";
-import { HeroMascotLessons, HeroWave } from "../../components/atoms/HeroWave";
 import Spinner from "../../components/atoms/Spinner";
+import { topicOf } from "../../components/organisms/LessonCard";
 import LessonGrid from "../../components/organisms/LessonGrid";
+import { BANDS, BAND_NAMES } from "../../constants/cefr";
 import { useSettingsStore } from "../../store/settingsStore";
-
-// The CEFR ladder - the axis the learner is actually placed on by the
-// assessment, and the one the lessons are tagged with. This replaced the
-// four Programs (Primary/Secondary/College/Professional): every lesson now
-// sits in one program, so three of those four tabs returned nothing at all.
-const BANDS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-
-const BAND_NAMES: Record<string, string> = {
-  A1: "Beginner",
-  A2: "Elementary",
-  B1: "Intermediate",
-  B2: "Upper intermediate",
-  C1: "Advanced",
-  C2: "Proficient",
-};
+import { nextLesson } from "./nextLesson";
 
 export default function LessonsPage() {
   // Shared with the Settings page's lesson filter.
@@ -39,11 +26,15 @@ export default function LessonsPage() {
     if (profile) syncLessonLevelOwner(profile.user_id, profile.cefr_level ?? "all");
   }, [profile, syncLessonLevelOwner]);
 
-  const { data: lessons, isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["lessons", band],
     queryFn: () => lessonsApi.list(band === "all" ? "" : band),
     enabled: profile !== undefined,
   });
+
+  // A lesson with no questions yet cannot be done, so learners do not see it.
+  const lessons = (data ?? []).filter((lesson) => lesson.exercise_count > 0);
+  const next = nextLesson(lessons, profile?.cefr_level);
 
   // Only the bands the learner has reached. A band above their level has
   // nothing they can open, so offering the tab would be offering an empty
@@ -62,26 +53,18 @@ export default function LessonsPage() {
     : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="relative flex min-h-[110px] items-center justify-between gap-4 overflow-hidden rounded-[24px] px-7 py-6">
-        <HeroWave height={200} />
-        <div className="relative">
-          <h1 className="font-display text-[27px] font-extrabold text-sky-ink">Your lessons</h1>
-          <p className="mt-1.5 text-[14.5px] font-bold text-sky-ink">
-            {placement ? (
-              <>
-                Placed at <b>{placement}</b> — lessons above your level unlock as you progress.
-              </>
-            ) : (
-              <>Take the placement assessment to find your level.</>
-            )}
+    <>
+      <header className="hm-banner">
+        <div>
+          <h1>Your lessons</h1>
+          <p>
+            {placement
+              ? `You are at ${placement}. Finish a lesson to open the next one.`
+              : "Take the level test to find your level."}
           </p>
         </div>
-        <div className="hidden shrink-0 sm:block">
-          <HeroMascotLessons size={96} />
-        </div>
-      </div>
-
+      </header>
+      <div className="flex flex-col gap-5">
       <div className="flex flex-wrap gap-2">
         {bandOptions.map((opt) => {
           const isCurrent = opt.value === band;
@@ -109,7 +92,32 @@ export default function LessonsPage() {
         })}
       </div>
 
-      {isLoading ? <Spinner /> : <LessonGrid lessons={lessons || []} onStart={(id) => navigate(`/lessons/${id}`)} />}
-    </div>
+      {isLoading ? (
+        <Spinner />
+      ) : (
+        <>
+          {next ? (
+            <section className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[24px] bg-brand-600 px-6 py-5 text-white">
+              <div className="min-w-[220px] flex-1">
+                <h2 className="font-display text-[23px] font-extrabold leading-tight">{next.title}</h2>
+                <p className="mt-1 text-[15px] leading-snug">{next.description}</p>
+                <p className="mt-2 text-[14px] text-brand-100">
+                  {next.cefr_level} · {topicOf(next).label} · {next.duration_minutes} min
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/lessons/${next.id}`)}
+                className="rounded-full bg-sky px-7 py-3 text-[16px] font-bold text-[#17303a] transition hover:brightness-105 focus-visible:outline-3 focus-visible:outline-white dark:bg-[#ffd257]"
+              >
+                Start this lesson →
+              </button>
+            </section>
+          ) : null}
+          <LessonGrid lessons={lessons} nextId={next?.id} onStart={(id) => navigate(`/lessons/${id}`)} />
+        </>
+      )}
+      </div>
+    </>
   );
 }

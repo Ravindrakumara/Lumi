@@ -1,37 +1,88 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { profileApi } from "../../api/profileApi";
+import { isUsedUp, left } from "../../utils/plans";
 import { subscriptionApi } from "../../api/subscriptionApi";
-import { voiceApi } from "../../api/voiceApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Card from "../../components/atoms/Card";
 import PageHeader from "../../components/atoms/PageHeader";
 import ProgressBar from "../../components/molecules/ProgressBar";
+import MessageChoices from "./MessageChoices";
 import VoiceSelector from "../../components/molecules/VoiceSelector";
-import { useSettingsStore } from "../../store/settingsStore";
+import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
+import { type ColourMode, useSettingsStore } from "../../store/settingsStore";
+
+const COLOURS: [ColourMode, string][] = [
+  ["clock", "Follow the clock"],
+  ["light", "Always light"],
+  ["dark", "Always dark"],
+];
+const GOALS: ["5" | "10" | "15", string][] = [
+  ["5", "5 minutes"],
+  ["10", "10 minutes"],
+  ["15", "15 minutes"],
+];
+const WALKERS: ["girl" | "boy", string][] = [
+  ["girl", "Girl"],
+  ["boy", "Boy"],
+];
+
+function Choice<T extends string>({
+  title,
+  text,
+  options,
+  value,
+  onChange,
+}: {
+  title: string;
+  text: string;
+  options: [T, string][];
+  value: T | null;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-[15px] font-bold text-ink-900 dark:text-ink-100">{title}</legend>
+      <p className="mb-3 mt-0.5 text-sm text-slate-600 dark:text-ink-400">{text}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === key}
+            onClick={() => onChange(key)}
+            className={`min-h-11 rounded-full px-5 text-[15px] font-bold ${
+              value === key
+                ? "bg-brand-500 text-white"
+                : "border border-slate-200 text-slate-700 hover:border-brand-500 dark:border-ink-700 dark:text-ink-100"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function SettingsPage() {
   const {
-    voiceName,
-    voiceMode,
-    setVoiceName,
-    setVoiceMode,
+    colourMode,
+    setColourMode,
     syncLessonLevelOwner,
   } = useSettingsStore();
-
-  const { data: voices } = useQuery({
-    queryKey: ["voices"],
-    queryFn: voiceApi.listVoices,
-  });
 
   const { data: subscription } = useQuery({
     queryKey: ["subscription"],
     queryFn: subscriptionApi.getMine,
   });
 
-  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
+  const { data: profile } = useMyProfile();
+
+  // A choice shows at once, while it is still being saved.
+  const save = useSaveProfile();
+  const chosen = { ...profile, ...(save.isPending ? save.variables : null) };
 
   // Same reconciliation as LessonsPage - keeps the persisted level from
   // leaking in from a different account that logged in earlier in this
@@ -40,14 +91,14 @@ export default function SettingsPage() {
     if (profile) syncLessonLevelOwner(profile.user_id, profile.program.id);
   }, [profile, syncLessonLevelOwner]);
 
-  const chatLimitReached =
-    Boolean(subscription) &&
-    subscription!.usage_today.chat_messages_limit > 0 &&
-    subscription!.usage_today.chat_messages_used >= subscription!.usage_today.chat_messages_limit;
-
   return (
     <div className="max-w-2xl space-y-5">
       <PageHeader title="Settings" subtitle="Adjust how Lumi teaches you." />
+      {save.isError ? (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          Your last change was not saved. Please try again.
+        </p>
+      ) : null}
 
       {subscription ? (
         <Card padding="lg">
@@ -58,36 +109,23 @@ export default function SettingsPage() {
             </span>
           </div>
 
-          <div className="mb-3.5">
-            <ProgressBar
-              label="Chat messages today"
-              value={subscription.usage_today.chat_messages_used}
-              max={subscription.usage_today.chat_messages_limit}
-            />
-            {chatLimitReached ? (
-              <div className="mt-2 flex flex-col gap-2 rounded-[10px] border border-[#ffd257] bg-[#fff3d0] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[12.5px] text-[#7c2d12]">
-                  You've used all {subscription.usage_today.chat_messages_limit} free chat messages for today. Resets
-                  at midnight.
-                </span>
-                <Link
-                  to="/choose-plan"
-                  className="shrink-0 whitespace-nowrap rounded-lg bg-live-500 px-3.5 py-1.5 text-center text-xs font-bold text-white hover:bg-live-600"
-                >
-                  Upgrade plan
-                </Link>
+          <div className="space-y-3.5">
+            {subscription.services.map((s) => (
+              <div key={s.key}>
+                <div className="mb-1 flex justify-between text-sm text-slate-700 dark:text-ink-100">
+                  <span>{s.name}</span>
+                  <span className={isUsedUp(s) ? "font-bold" : ""}>{left(s)}</span>
+                </div>
+                {s.limit ? <ProgressBar value={s.used} max={s.limit} /> : null}
               </div>
-            ) : null}
+            ))}
           </div>
-
-          <ProgressBar
-            label="Voice minutes today"
-            value={subscription.usage_today.voice_minutes_used}
-            max={subscription.usage_today.voice_minutes_limit}
-          />
+          <Link to="/choose-plan" className="mt-3.5 inline-block text-sm font-bold text-brand-600 hover:underline dark:text-brand-300">
+            See all plans
+          </Link>
 
           <div className="mt-3.5 flex items-center justify-between">
-            <p className="text-xs text-slate-400 dark:text-ink-400">Limits reset daily.</p>
+            <p className="text-xs text-slate-400 dark:text-ink-400">{subscription.tier.resets === "day" ? "This starts again every day." : "This starts again every month."}</p>
             <Link to="/billing" className="text-[12.5px] font-semibold text-brand-500 hover:underline">
               View invoices &rarr;
             </Link>
@@ -113,12 +151,40 @@ export default function SettingsPage() {
       ) : null}
 
       <Card padding="lg">
+        <Choice
+          title="Your daily goal"
+          text="How long you want to talk with Lumi each day. Your voice and Lumi's voice both count."
+          options={GOALS}
+          value={String(chosen.daily_talk_minutes ?? 5) as "5" | "10" | "15"}
+          onChange={(minutes) => save.mutate({ daily_talk_minutes: Number(minutes) })}
+        />
+      </Card>
+
+      <Card padding="lg">
+        <MessageChoices profile={profile} />
+      </Card>
+
+      <Card padding="lg" className="space-y-6">
+        <Choice
+          title="Colours"
+          text="Follow the clock: light in the day, dark in the evening."
+          options={COLOURS}
+          value={colourMode}
+          onChange={setColourMode}
+        />
+        <Choice
+          title="Your walker"
+          text="Who walks up the mountain for you. If you change your gender in Profile, this changes too."
+          options={WALKERS}
+          value={chosen.walker ?? null}
+          onChange={(walker) => save.mutate({ walker })}
+        />
+      </Card>
+
+      <Card padding="lg">
         <VoiceSelector
-          voices={voices || []}
-          voiceName={voiceName}
-          voiceMode={voiceMode}
-          onVoiceChange={setVoiceName}
-          onModeChange={setVoiceMode}
+          value={chosen.preferred_voice ?? ""}
+          onChange={(voice) => save.mutate({ preferred_voice: voice })}
         />
       </Card>
     </div>

@@ -7,7 +7,7 @@ export interface ChatMessage {
 
 export const GREETING: ChatMessage = {
   role: "assistant",
-  text: "Hi! Ask me anything, or start a lesson from the sidebar.",
+  text: "Hi! Ask me anything, or start a lesson from the menu.",
 };
 
 /** A fresh conversation id. Nothing is stored until the first message is

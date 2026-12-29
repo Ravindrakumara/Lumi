@@ -16,10 +16,10 @@ export const ADMIN_ROLE_OPTIONS = (Object.keys(ADMIN_ROLE_LABELS) as AdminRole[]
 // hiding nav items/redirecting; the actual enforcement is server-side
 // (require_admin_role in web/auth_routes.py, applied per-route). Keep in
 // sync with that file's call sites if a page's backing route changes.
-export type AdminPageKey = "dashboard" | "content" | "users" | "lessons" | "analytics" | "security" | "accounts";
+export type AdminPageKey = "dashboard" | "content" | "users" | "lessons" | "analytics" | "security" | "accounts" | "messages" | "plans";
 
 export const ROLE_PAGES: Record<AdminRole, AdminPageKey[]> = {
-  root_admin: ["dashboard", "content", "users", "lessons", "analytics", "security", "accounts"],
+  root_admin: ["dashboard", "content", "users", "lessons", "analytics", "security", "accounts", "messages", "plans"],
   it_admin: ["dashboard", "content", "lessons", "security"],
   manager: ["analytics", "security"],
   receptionist: ["users", "security"],

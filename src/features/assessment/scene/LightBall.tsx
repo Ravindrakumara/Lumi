@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import "./scene.css";
 
 const VERTEX = "attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}";
 
