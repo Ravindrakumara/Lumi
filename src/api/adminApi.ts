@@ -4,6 +4,10 @@ import type { RagDocumentsResponse, RagUploadResponse, User } from "../types";
 export const adminApi = {
   listUsers: (): Promise<User[]> => client.get("/admin/users").then((r) => r.data.users),
 
+  /** Root admin only. Cannot be undone. */
+  deleteUser: (id: string, email: string): Promise<void> =>
+    client.delete(`/admin/users/${id}`, { data: { email } }).then(() => undefined),
+
   listRagDocuments: (): Promise<RagDocumentsResponse> =>
     client.get("/admin/rag/documents").then((r) => r.data),
 
