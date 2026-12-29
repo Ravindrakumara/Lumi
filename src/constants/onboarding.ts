@@ -12,8 +12,18 @@ export const GOAL_OPTIONS: string[] = [
   "Listening comprehension",
   "Prepare for an exam",
   "Workplace English",
+  "School or university",
   "Interview practice",
   "Confidence speaking in public",
+];
+
+/** The first question to a new learner. `aim` is what Lumi remembers in talks. */
+export const REASONS = [
+  { name: "An exam, such as IELTS", goal: "Prepare for an exam", aim: "to pass an English exam such as IELTS" },
+  { name: "My work", goal: "Workplace English", aim: "to use English at work" },
+  { name: "A job interview", goal: "Interview practice", aim: "to do well in a job interview in English" },
+  { name: "School or university", goal: "School or university", aim: "to do better at school or university" },
+  { name: "Daily life and travel", goal: "Everyday conversation", aim: "to speak English in daily life and travel" },
 ];
 
 export const NATIVE_LANGUAGE_OPTIONS: SelectOption[] = [

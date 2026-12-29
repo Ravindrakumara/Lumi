@@ -1,5 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/20/solid";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import UsageBanner from "../../components/molecules/UsageBanner";
 import ChatWindow, { type VoiceLevels } from "../../components/organisms/ChatWindow";
@@ -9,11 +9,13 @@ interface TalkBoxProps {
   subscription?: Subscription;
   voice: VoiceLevels;
   onClose: () => void;
+  /** Which step of the day this is. */
+  guide?: ReactNode;
 }
 
 /** The real conversation with Lumi, floating over whichever page is open.
  * Closing it also turns off the microphone and Lumi's voice. */
-export default function TalkBox({ subscription, voice, onClose }: TalkBoxProps) {
+export default function TalkBox({ subscription, voice, onClose, guide }: TalkBoxProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -35,6 +37,7 @@ export default function TalkBox({ subscription, voice, onClose }: TalkBoxProps) 
           </button>
         </span>
       </div>
+      {guide}
       {subscription ? <UsageBanner subscription={subscription} /> : null}
       <div className="min-h-0 flex-1">
         <ChatWindow voice={voice} />

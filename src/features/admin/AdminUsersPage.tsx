@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { adminApi } from "../../api/adminApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -17,7 +18,18 @@ export default function AdminUsersPage() {
   const [managingUser, setManagingUser] = useState<User | null>(null);
 
   const columns: Column<User>[] = [
-    { key: "name", label: "Name" },
+    {
+      key: "name",
+      label: "Name",
+      render: (row) =>
+        isOwner ? (
+          <Link to={`/admin/users/${row.id}`} className="font-bold text-brand-700 underline dark:text-brand-300">
+            {row.name || row.email}
+          </Link>
+        ) : (
+          row.name
+        ),
+    },
     { key: "email", label: "Email" },
     {
       key: "is_admin",

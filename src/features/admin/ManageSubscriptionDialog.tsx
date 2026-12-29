@@ -33,7 +33,7 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
   const updateMutation = useMutation({
     mutationFn: () => subscriptionApi.adminUpdate(userId!, { tier_id: tierId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "subscription", userId] });
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
       onClose();
     },
   });

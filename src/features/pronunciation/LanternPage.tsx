@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { LANTERNS as NAMES, lanternsApi, type LanternItem, type LanternRoad, type Spoken } from "../../api/lanternsApi";
 import Spinner from "../../components/atoms/Spinner";
 import { useAudioRecorder } from "../../hooks/useAudioRecorder";
@@ -252,6 +252,9 @@ export default function LanternPage() {
               {lit ? "Carry on" : "Start"}
             </button>
           )}
+          <Link to="/twisters" className="ln-other">
+            Or play with tongue twisters
+          </Link>
         </div>
       </div>
     );

@@ -10,6 +10,13 @@ export function usedUp(error: unknown): string | null {
 
 export const isUsedUp = (s: ServiceUse) => s.limit !== null && s.used >= s.limit;
 
+/** Four fifths are gone: time to say so, before the learner is stopped. */
+export const isLow = (s: ServiceUse) => s.limit !== null && s.limit > 0 && !isUsedUp(s) && s.used / s.limit >= 0.8;
+
+/** Lumi's answer and the check of the learner's words, on a usual day. */
+const TOKENS_A_MESSAGE = 2500;
+export const messagesLeft = (s: ServiceUse) => Math.max(1, Math.floor(((s.limit ?? 0) - s.used) / TOKENS_A_MESSAGE));
+
 /** Learners see tokens as a part of their plan: a token means nothing to them. */
 export function left(s: ServiceUse): string {
   if (s.limit === null) return "No limit";

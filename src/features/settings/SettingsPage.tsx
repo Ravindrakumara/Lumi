@@ -8,6 +8,7 @@ import Button from "../../components/atoms/Button";
 import Card from "../../components/atoms/Card";
 import PageHeader from "../../components/atoms/PageHeader";
 import ProgressBar from "../../components/molecules/ProgressBar";
+import ChangePassword from "./ChangePassword";
 import MessageChoices from "./MessageChoices";
 import VoiceSelector from "../../components/molecules/VoiceSelector";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
@@ -17,6 +18,10 @@ const COLOURS: [ColourMode, string][] = [
   ["clock", "Follow the clock"],
   ["light", "Always light"],
   ["dark", "Always dark"],
+];
+const MUSIC: ["on" | "off", string][] = [
+  ["on", "On"],
+  ["off", "Off"],
 ];
 const GOALS: ["5" | "10" | "15", string][] = [
   ["5", "5 minutes"],
@@ -70,6 +75,8 @@ export default function SettingsPage() {
   const {
     colourMode,
     setColourMode,
+    restMusic,
+    setRestMusic,
     syncLessonLevelOwner,
   } = useSettingsStore();
 
@@ -173,6 +180,13 @@ export default function SettingsPage() {
           onChange={setColourMode}
         />
         <Choice
+          title="Soft music"
+          text="It plays when you rest and stops when you study or talk."
+          options={MUSIC}
+          value={restMusic ? "on" : "off"}
+          onChange={(choice) => setRestMusic(choice === "on")}
+        />
+        <Choice
           title="Your walker"
           text="Who walks up the mountain for you. If you change your gender in Profile, this changes too."
           options={WALKERS}
@@ -186,6 +200,10 @@ export default function SettingsPage() {
           value={chosen.preferred_voice ?? ""}
           onChange={(voice) => save.mutate({ preferred_voice: voice })}
         />
+      </Card>
+
+      <Card padding="lg">
+        <ChangePassword />
       </Card>
     </div>
   );

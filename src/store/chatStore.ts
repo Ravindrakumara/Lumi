@@ -3,6 +3,8 @@ import { create } from "zustand";
 export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
+  /** A better way to say it, only on the learner's own messages. */
+  correction?: string | null;
 }
 
 export const GREETING: ChatMessage = {
@@ -29,6 +31,8 @@ interface ChatState {
    * stores the turn under the right history. */
   sessionId: string;
   addMessage: (message: ChatMessage) => void;
+  /** Puts the reply under the message it answers, with the correction beside that message. */
+  addReply: (text: string, correction?: string | null) => void;
   setQuotaExceeded: (value: boolean) => void;
   /** Replace the open conversation with one loaded from the server. */
   openSession: (sessionId: string, messages: ChatMessage[]) => void;
@@ -41,6 +45,16 @@ export const useChatStore = create<ChatState>()((set) => ({
   quotaExceeded: false,
   sessionId: "default",
   addMessage: (message) => set((state) => ({ messages: [...state.messages, message] })),
+  addReply: (text, correction) =>
+    set((state) => {
+      const asked = state.messages.map((m) => m.role).lastIndexOf("user");
+      return {
+        messages: [
+          ...state.messages.map((m, i) => (i === asked ? { ...m, correction } : m)),
+          { role: "assistant", text },
+        ],
+      };
+    }),
   setQuotaExceeded: (value) => set({ quotaExceeded: value }),
   openSession: (sessionId, messages) =>
     // An empty history still shows the greeting, so a conversation never

@@ -152,8 +152,9 @@ export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
             key={i}
             role={m.role}
             text={m.text}
+            correction={m.correction}
             onSpeak={
-              m.role === "assistant" && !conversation.isActive
+              (m.role === "assistant" || m.correction) && !conversation.isActive
                 ? (text) => {
                     setSpeakingIndex(i);
                     speak(text);

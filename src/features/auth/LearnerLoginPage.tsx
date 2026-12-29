@@ -89,6 +89,11 @@ export default function LearnerLoginPage() {
           <button type="button" className="hm-line" onClick={() => setShowPassword(!showPassword)}>
             {showPassword ? "Hide password" : "Show password"}
           </button>
+          {isNew ? null : (
+            <Link to="/forgot" className="hm-line float-right">
+              Forgot your password?
+            </Link>
+          )}
 
           {error ? (
             <p role="alert" className="au-error">

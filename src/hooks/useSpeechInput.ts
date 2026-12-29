@@ -55,7 +55,7 @@ export function useSpeechInput({ onResult, onError }: UseSpeechInputOptions = {}
     }
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = "en-US";
+    recognition.lang = "en-GB";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 

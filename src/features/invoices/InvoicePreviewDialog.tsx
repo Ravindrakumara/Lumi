@@ -9,9 +9,11 @@ import { formatCents, invoiceStatusLabel, invoiceStatusTone } from "./format";
 interface InvoicePreviewDialogProps {
   invoiceId: string | null;
   onClose: () => void;
+  /** An admin looks at the bill of a learner. */
+  readOnly?: boolean;
 }
 
-export default function InvoicePreviewDialog({ invoiceId, onClose }: InvoicePreviewDialogProps) {
+export default function InvoicePreviewDialog({ invoiceId, onClose, readOnly = false }: InvoicePreviewDialogProps) {
   const queryClient = useQueryClient();
 
   const { data: invoice, isLoading } = useQuery({
@@ -79,9 +81,9 @@ export default function InvoicePreviewDialog({ invoiceId, onClose }: InvoicePrev
               Close
             </Button>
             <Button variant="secondary" onClick={() => window.print()}>
-              Print
+              Print or save
             </Button>
-            {invoice.status !== "paid" && invoice.amount_cents > 0 ? (
+            {!readOnly && invoice.status !== "paid" && invoice.amount_cents > 0 ? (
               <Button onClick={() => payMutation.mutate(invoice.id)} loading={payMutation.isPending}>
                 Pay
               </Button>

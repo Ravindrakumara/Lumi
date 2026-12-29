@@ -179,7 +179,7 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
         if (generation === generationRef.current && window.speechSynthesis) {
           await new Promise<void>((resolve) => {
             const utterance = new SpeechSynthesisUtterance(chunks.slice(played).join(" "));
-            utterance.lang = "en-US";
+            utterance.lang = "en-GB";
             utterance.addEventListener("end", () => resolve(), { once: true });
             utterance.addEventListener("error", () => resolve(), { once: true });
             window.speechSynthesis.cancel();

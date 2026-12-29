@@ -11,6 +11,8 @@ interface SettingsState {
   voiceMode: VoiceMode;
   darkMode: boolean; // the admin console only; learners have colourMode
   colourMode: ColourMode;
+  /** Soft music when the learner rests. */
+  restMusic: boolean;
   agentName: string; // see constants/agents.ts - resolveAgent() guards stale values
   lessonLevel: string;
   // Which account's choice lessonLevel currently reflects. This store
@@ -25,6 +27,7 @@ interface SettingsState {
   setVoiceMode: (voiceMode: VoiceMode) => void;
   setDarkMode: (darkMode: boolean) => void;
   setColourMode: (colourMode: ColourMode) => void;
+  setRestMusic: (restMusic: boolean) => void;
   setAgentName: (agentName: string) => void;
   setLessonLevel: (lessonLevel: string, ownerId?: string) => void;
   syncLessonLevelOwner: (ownerId: string, recommendedLevel: string) => void;
@@ -39,6 +42,7 @@ export const useSettingsStore = create<SettingsState>()(
       voiceMode: "auto",
       darkMode: false,
       colourMode: "clock",
+      restMusic: true,
       agentName: DEFAULT_AGENT,
       lessonLevel: "",  // now a CEFR band ("" = all bands)
       lessonLevelOwnerId: null,
@@ -46,6 +50,7 @@ export const useSettingsStore = create<SettingsState>()(
       setVoiceMode: (voiceMode) => set({ voiceMode }),
       setDarkMode: (darkMode) => set({ darkMode }),
       setColourMode: (colourMode) => set({ colourMode }),
+      setRestMusic: (restMusic) => set({ restMusic }),
       setAgentName: (agentName) => set({ agentName }),
       setLessonLevel: (lessonLevel, ownerId) =>
         set((state) => ({ lessonLevel, lessonLevelOwnerId: ownerId ?? state.lessonLevelOwnerId })),

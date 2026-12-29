@@ -1,10 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { levelTestApi, type ChoicePartName, type PartState } from "../../api/levelTestApi";
+import { levelTestApi, type ChoicePartName, type PartClock, type PartState, type TimedPart } from "../../api/levelTestApi";
 import Button from "../../components/atoms/Button";
 import Card from "../../components/atoms/Card";
 import { useMyVoice } from "../../hooks/useMyProfile";
 import { usedUp } from "../../utils/plans";
+import Clock, { useTimeLeft } from "./Clock";
 
 /** The first play and one replay, so it tests listening without feeling like a trap. */
 const MAX_PLAYS = 2;
@@ -71,6 +72,80 @@ function useTask() {
   return { busy, error, run };
 }
 
+/** Says how much time there is, and starts the clock only when the learner is
+ * ready. A part that is already open goes on by itself. */
+function Ready({ part, about, onStart, busy }: { part: TimedPart; about?: string; onStart: (moreTime: boolean) => void; busy: boolean }) {
+  const [clock, setClock] = useState<PartClock | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(false);
+  const goOn = useRef(onStart);
+  goOn.current = onStart;
+  const asked = useRef(false);
+
+  async function load() {
+    setFailed(false);
+    try {
+      const got = await levelTestApi.clock(part);
+      if (got.open && !got.again) goOn.current(false);
+      setClock(got);
+    } catch {
+      setFailed(true);
+    }
+  }
+  useEffect(() => {
+    if (asked.current) return; // React runs effects twice in development
+    asked.current = true;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (failed) {
+    return (
+      <div className="lt-ready">
+        <p>This part did not open. Check the internet.</p>
+        <Button onClick={load}>Try again</Button>
+      </div>
+    );
+  }
+  if (!clock) return <p className="lt-ready">Opening…</p>;
+  return (
+    <div className="lt-ready">
+      <p className="lt-minutes">{more ? clock.more_minutes : clock.minutes} minutes</p>
+      {clock.again ? (
+        <p>
+          <b>The time ended while you were away. You can try this part one more time.</b>
+        </p>
+      ) : null}
+      {about ? <p>{about}</p> : null}
+      <p>The clock starts when you press Start. It does not stop if you close the page. When the time ends, I keep your work and we go on.</p>
+      {clock.more_minutes > clock.minutes ? (
+        <label className="lt-more">
+          <input id={`more-time-${part}`} type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} />
+          I need more time ({clock.more_minutes} minutes)
+        </label>
+      ) : null}
+      <Button onClick={() => onStart(more)} loading={busy}>
+        {clock.open && !clock.again ? "Go on" : "Start"}
+      </Button>
+    </div>
+  );
+}
+
+/** Ends a part by itself when its time is over. */
+function useEnd(test: PartState | null, busy: boolean, end: () => void) {
+  const left = useTimeLeft(test);
+  const over = left === 0 && !test?.result;
+  const ended = useRef<PartState | null>(null);
+  const latest = useRef(end);
+  latest.current = end;
+  useEffect(() => {
+    if (!over || busy || ended.current === test) return;
+    ended.current = test; // once; after a lost connection the learner presses the button
+    latest.current();
+  }, [over, busy, test]);
+  return { left, over };
+}
+
 /** A part answered by picking one of three options: listening or reading. */
 function ChoicePart({
   part,
@@ -92,21 +167,23 @@ function ChoicePart({
 
   useEffect(() => () => audioRef.current?.pause(), []);
 
-  // Unlocked parts open by themselves. The ref stops a second start when
-  // React runs the effect twice in development.
-  const startedRef = useRef(false);
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    void start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const start = () =>
+  const start = (moreTime = false) =>
     run(async () => {
-      setTest(await levelTestApi.start(part));
+      const next = await levelTestApi.start(part, moreTime);
+      setTest(next);
       setPlays(0);
+      return next;
     }, "Could not start this part. Please try again.");
+
+  const end = () =>
+    run(async () => {
+      if (!test) return;
+      const next = await levelTestApi.finish(test.attempt_id);
+      setTest(next);
+      return next;
+    }, "Your answers are saved, but the internet is away. Please try again.");
+
+  const { left, over } = useEnd(test, busy, end);
 
   const play = () =>
     run(async () => {
@@ -134,18 +211,26 @@ function ChoicePart({
     <div className="w-full space-y-3">
       <Heading title={title} note={note} />
       {!test ? (
-        <div className="flex justify-center">
-          {/* Only needed if opening it by itself failed. */}
-          <Button onClick={start} loading={busy}>
-            {busy ? "Opening" : "Try again"}
-          </Button>
-        </div>
+        part === "reading" ? (
+          <Ready part="reading" onStart={start} busy={busy} />
+        ) : (
+          <div className="flex justify-center">
+            <Button onClick={() => start()} loading={busy}>
+              Start
+            </Button>
+          </div>
+        )
       ) : test.result ? (
         <Card>
-          <Result test={test} detail={`${test.result.correct} of ${test.total} correct.`} onResult={onResult} onDone={onDone} />
+          <Result test={test} detail={`${test.result.correct} of ${test.total} correct.${
+              test.result.blank ? ` There was no time for ${test.result.blank === 1 ? "1 question" : `${test.result.blank} questions`}.` : ""
+            }`} onResult={onResult} onDone={onDone} />
         </Card>
+      ) : over ? (
+        <Over busy={busy} onAgain={end} />
       ) : test.question ? (
         <Card>
+          <Clock left={left} seconds={test.seconds} />
           <p className="mb-3 text-xs font-bold uppercase text-slate-400 dark:text-ink-400">
             Question {test.number} of {test.total}
           </p>
@@ -173,43 +258,95 @@ function ChoicePart({
   );
 }
 
+/** The time is over: Lumi ends the part, or the learner asks again. */
+function Over({ busy, onAgain }: { busy: boolean; onAgain: () => void }) {
+  return (
+    <div className="lt-ready" role="status">
+      <p className="lt-minutes">Time is up</p>
+      <p>Lumi has your work and is checking it.</p>
+      {busy ? null : <Button onClick={onAgain}>Try again</Button>}
+    </div>
+  );
+}
+
+const SAVE_AFTER_MS = 1500;
+
 export function TypingPart({ onResult, onDone }: PartProps) {
-  const { data } = useQuery({ queryKey: ["typing-task"], queryFn: levelTestApi.typingTask });
   const [text, setText] = useState("");
   const [test, setTest] = useState<PartState | null>(null);
   const { busy, error, run } = useTask();
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const writing = test?.writing;
+  const saved = useRef("");
+
+  const start = (moreTime: boolean) =>
+    run(async () => {
+      const next = await levelTestApi.start("typing", moreTime);
+      saved.current = next.writing?.text ?? "";
+      setText(saved.current);
+      setTest(next);
+      return next;
+    }, "Could not start this part. Please try again.");
 
   const submit = () =>
     run(async () => {
-      const next = await levelTestApi.submitTyping(text);
+      if (!test) return;
+      const next = await levelTestApi.finish(test.attempt_id, text);
       setTest(next);
       return next;
-    }, "Could not check your writing. Please try again.");
+    }, "Your writing is saved, but it could not be checked. Please try again.");
+
+  const { left, over } = useEnd(test, busy, submit);
+
+  // Lumi keeps the writing while the learner types, so a lost connection or a
+  // closed page loses almost nothing.
+  const attempt = writing ? test.attempt_id : null;
+  useEffect(() => {
+    if (!attempt || busy || over || text === saved.current) return;
+    const timer = setTimeout(() => {
+      levelTestApi.saveText(attempt, text).then(
+        () => (saved.current = text),
+        () => undefined // sent again with the next words, or at the end
+      );
+    }, SAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [attempt, text, busy, over]);
 
   return (
     <div className="w-full space-y-3">
-      <Heading title="Typing" note="Write two or three sentences of your own." />
-      {test?.result ? (
+      <Heading title="Writing" note="A short text in your own words." />
+      {!test ? (
+        <Ready
+          part="typing"
+          about="You type a short text about one topic. A few good sentences are enough. More sentences show me more of your English."
+          onStart={start}
+          busy={busy}
+        />
+      ) : test.result ? (
         <Card>
           <Result test={test} detail={test.result.feedback} onResult={onResult} onDone={onDone} />
         </Card>
-      ) : data ? (
+      ) : over ? (
+        <Over busy={busy} onAgain={submit} />
+      ) : writing ? (
         <Card>
-          <p className={`mb-2 ${STRONG}`}>{data.task}</p>
+          <Clock left={left} seconds={test.seconds} />
+          <p className={`mb-2 ${STRONG}`}>{writing.task}</p>
           <textarea
+            id="level-test-writing"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            rows={5}
-            maxLength={1500}
-            aria-label={data.task}
+            readOnly={busy}
+            rows={7}
+            maxLength={3000}
+            aria-label={writing.task}
             className="w-full rounded-xl border border-slate-200 bg-white p-3 text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
           />
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className={MUTED}>
-              {words} words (at least {data.min_words})
+              {words} words (at least {writing.min_words})
             </span>
-            <Button onClick={submit} loading={busy} disabled={words < data.min_words}>
+            <Button onClick={submit} loading={busy} disabled={words < writing.min_words}>
               Check my writing
             </Button>
           </div>

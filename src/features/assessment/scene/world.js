@@ -152,7 +152,7 @@ export function createWorld(box,{level=()=>0}={}){
     const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;const side=new THREE.MeshStandardMaterial({color:wood,roughness:1});
     const post=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,1.7,10),side),board=new THREE.Mesh(new THREE.BoxGeometry(1.15,.36,.05),[side,side,side,side,new THREE.MeshStandardMaterial({map,roughness:.9}),side]);
     post.position.y=.7;board.position.set(0,1.32,.07);g.add(post,board);g.traverse(o=>o.castShadow=true);g.position.set(x,heightAt(x,z),z);g.rotation.y=turn;near.add(g)};
-  const STOPS=[[0,"Talk"],[-62,"Read"],[-112,"Type"],[MZ,"Level"]];
+  const STOPS=[[0,"Talk"],[-62,"Read"],[-112,"Write"],[MZ,"Level"]];
   const spot=i=>i===3?V(MX,0,MZ+1):V(trail(STOPS[i][0]),0,STOPS[i][0]);
   const green=[lin(0x5f8a2c),lin(0x7da23a),lin(0x4b7526),lin(0xa9a050)],petals=[lin(0xffffff),lin(0xffd23f),lin(0x8a5be0),lin(0x6a3fc8),lin(0xf4f0ff)];
   let ground=null,solid=[];
@@ -217,7 +217,7 @@ export function createWorld(box,{level=()=>0}={}){
   const cloudAt=(d,t)=>{const y=Math.max(d.y,0),x=d.x/(y+.13),z=d.z/(y+.13),a=t*.0045,b=t*.0018;
     return sm(.47-.07*mood.st,.66-.1*mood.st,texel(x*.055+a,z*.055+b)*.6+texel(x*.16+a*1.7,z*.16+b*1.7)*.28+texel(x*.47+a*2.3,z*.47+b*2.3)*.12)};
   const fly=addBirds(scene,{lin,rnd,sm});
-  const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a22,1);scene.add(hemi);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a22,1);scene.add(hemi,new THREE.AmbientLight(0x808080,1));
   const sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;sun.shadow.normalBias=.03;
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:90});scene.add(sun,sun.target);
   // a sea of cloud below the summit
@@ -233,7 +233,8 @@ export function createWorld(box,{level=()=>0}={}){
   const allHere=()=>shown.length>0&&shown.every(k=>people[k].done);
   const loaded=who=>{people[who].done=true;ready++;if(allHere()&&whenReady){const f=whenReady;whenReady=null;f()}};
   const tex=n=>{const t=new THREE.TextureLoader().load(FILES+n);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t},skins=pre=>({body:tex(pre+"body.jpg"),head:tex(pre+"head.jpg"),hair:pre.startsWith("child")?null:tex(pre+"hair.png")});
-  const bring=(who,model,walkFile,skin,tall)=>{const fail=()=>loaded(who);new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
+  const bring=(who,model,walkFile,skin,tall)=>{const fail=e=>{console.error("The walker could not be shown:",who,e);loaded(who)};new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
+    const own=[];man.traverse(o=>{if(o.isLight)own.push(o)});own.forEach(o=>o.parent.remove(o)); // only some models bring a light, and the world must look the same for everybody
     man.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;o.geometry.morphAttributes={};o.updateMorphTargets();
       const dress=m=>{const n=(m.name||"").toLowerCase(),hair=n.includes("opacity");
         return new THREE.MeshStandardMaterial({map:hair?skin.hair:n.includes("head")?skin.head:skin.body,skinning:!!o.isSkinnedMesh,roughness:.82,transparent:hair,alphaTest:hair?.35:0,side:hair?THREE.DoubleSide:THREE.FrontSide})};

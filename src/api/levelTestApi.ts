@@ -7,7 +7,22 @@ export interface PartState {
   number: number;
   total: number;
   question: { item: string; text: string; options: string[]; passage: string | null } | null;
-  result: { level: string; correct: number; overall: string | null; feedback: string } | null;
+  writing: { task: string; min_words: number; text: string } | null;
+  result: { level: string; correct: number; overall: string | null; feedback: string; blank: number } | null;
+  /** The whole time of this part and what is left of it; null without a clock. */
+  seconds: number | null;
+  seconds_left: number | null;
+}
+
+export type TimedPart = "reading" | "typing";
+
+export interface PartClock {
+  minutes: number;
+  more_minutes: number;
+  /** This part has begun and has no result yet. */
+  open: boolean;
+  /** The time ended while the learner was away: one new try. */
+  again: boolean;
 }
 
 export const levelTestApi = {
@@ -15,8 +30,17 @@ export const levelTestApi = {
   skills: (): Promise<{ reading: string | null; typing: string | null }> =>
     client.get("/level-test/skills").then((r) => r.data),
 
-  start: (part: ChoicePartName): Promise<PartState> =>
-    client.post(`/level-test/${part}/start`).then((r) => r.data),
+  clock: (part: TimedPart): Promise<PartClock> => client.get(`/level-test/${part}/clock`).then((r) => r.data),
+
+  start: (part: ChoicePartName | "typing", moreTime = false): Promise<PartState> =>
+    client.post(`/level-test/${part}/start`, { more_time: moreTime }).then((r) => r.data),
+
+  /** Keeps the writing while the learner types. */
+  saveText: (attemptId: string, text: string): Promise<void> =>
+    client.put(`/level-test/attempts/${attemptId}/text`, { text }).then(() => undefined),
+
+  finish: (attemptId: string, text?: string): Promise<PartState> =>
+    client.post(`/level-test/attempts/${attemptId}/finish`, text === undefined ? undefined : { text }).then((r) => r.data),
 
   answer: (attemptId: string, item: string, choice: number): Promise<PartState> =>
     client.post(`/level-test/attempts/${attemptId}/answer`, { item, choice }).then((r) => r.data),
@@ -25,10 +49,4 @@ export const levelTestApi = {
     client
       .get(`/level-test/attempts/${attemptId}/audio`, { params: { voice }, responseType: "blob" })
       .then((r) => r.data),
-
-  typingTask: (): Promise<{ task: string; min_words: number }> =>
-    client.get("/level-test/typing/task").then((r) => r.data),
-
-  submitTyping: (text: string): Promise<PartState> =>
-    client.post("/level-test/typing", { text }).then((r) => r.data),
 };

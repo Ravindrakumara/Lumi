@@ -115,9 +115,8 @@ export interface VocabularyWord {
   meaning: string;
   /** The full sentence, or "" when the word was an answer on its own. */
   example: string;
-  /** Dictionary symbols, British and American. */
+  /** Dictionary symbols, British. */
   uk: string | null;
-  us: string | null;
   /** An easy spelling with the strong part in capitals: "in-fer-MAY-shun". */
   say: string | null;
 }
@@ -351,7 +350,7 @@ export interface AssessmentSessionState {
 }
 
 export interface DimensionScore {
-  score: number | null; // null only for pronunciation when not assessed
+  score: number | null; // null when this skill was not tested
   evidence: string;
 }
 

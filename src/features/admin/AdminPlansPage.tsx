@@ -9,19 +9,9 @@ import Spinner from "../../components/atoms/Spinner";
 import Switch from "../../components/molecules/Switch";
 import type { PlanInput, Tier } from "../../types";
 import { price } from "../../utils/plans";
+import { allTokens, count, dollars, DOLLARS_PER_MILLION, SERVICES, TOKENS } from "./usage";
 
 const KEY = ["admin", "plans"];
-const SERVICES = [
-  { key: "talk", limit: "talk_tokens", name: "Talk with Lumi", unit: "tokens" },
-  { key: "lesson", limit: "lesson_tokens", name: "Lesson help", unit: "tokens" },
-  { key: "paper", limit: "paper_tokens", name: "Test papers", unit: "tokens" },
-  { key: "pronunciation", limit: "pronunciation_tries", name: "Pronunciation", unit: "tries" },
-  { key: "voice", limit: "voice_minutes", name: "Lumi's voice", unit: "minutes" },
-] as const;
-const TOKENS = SERVICES.filter((s) => s.unit === "tokens");
-
-/** US dollars for a million tokens of Lumi's model on Amazon Bedrock, the dearest of its companies. */
-const DOLLARS_PER_MILLION = 0.22;
 /** Until there are enough real messages to know. */
 const USUAL_TOKENS = 2500;
 
@@ -45,12 +35,6 @@ const field =
   "mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100";
 const cell = "border-t border-slate-200 px-4 py-2.5 text-left align-top dark:border-ink-700";
 
-const count = (n: number) => Math.round(n).toLocaleString("en");
-const dollars = (tokens: number) => {
-  const cost = (tokens / 1_000_000) * DOLLARS_PER_MILLION;
-  return cost > 0 && cost < 0.01 ? "under $0.01" : `$${cost.toFixed(2)}`;
-};
-const allTokens = (amounts: Record<string, number>) => TOKENS.reduce((sum, s) => sum + (amounts[s.key] ?? 0), 0);
 const problemOf = (error: AxiosError<{ detail: unknown }>) =>
   typeof error.response?.data?.detail === "string" ? error.response.data.detail : "This was not saved. Please check the numbers.";
 

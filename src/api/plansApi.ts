@@ -24,7 +24,34 @@ export interface PlansOverview {
   waiting: PlanPerson[];
 }
 
+export interface PlanUser {
+  id: string;
+  name: string;
+  email: string;
+  is_admin: boolean;
+  level: string | null;
+  joined: string;
+  last_login: string | null;
+  plan: Tier;
+  /** The bigger plan this learner is waiting for. */
+  wants: string | null;
+  today: Record<string, number>;
+  month: Record<string, number>;
+  bills: {
+    id: string;
+    number: string;
+    plan: string;
+    from: string;
+    to: string;
+    amount_cents: number;
+    currency: string;
+    status: string;
+  }[];
+}
+
 export const plansApi = {
+  person: (id: string): Promise<PlanUser> => client.get(`/admin/plans/people/${id}`).then((r) => r.data),
+
   overview: (): Promise<PlansOverview> => client.get("/admin/plans").then((r) => r.data),
   create: (plan: PlanInput): Promise<Tier> => client.post("/admin/plans", plan).then((r) => r.data),
   change: (id: string, plan: PlanInput): Promise<Tier> => client.put(`/admin/plans/${id}`, plan).then((r) => r.data),

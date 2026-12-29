@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { subscriptionApi } from "../../api/subscriptionApi";
 import { useAuth } from "../../hooks/useAuth";
+import { useTourStore } from "../../store/tourStore";
 import { left } from "../../utils/plans";
 
 const PAGES = [
@@ -13,6 +14,8 @@ const PAGES = [
 
 export default function MePage() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const openTour = useTourStore((s) => s.open);
   const { data: subscription } = useQuery({ queryKey: ["subscription"], queryFn: subscriptionApi.getMine });
 
   return (
@@ -41,6 +44,21 @@ export default function MePage() {
       </section>
       <section className="hm-panel">
         <ul className="hm-list">
+          <li>
+            <button
+              type="button"
+              className="hm-item"
+              onClick={() => {
+                openTour();
+                navigate("/");
+              }}
+            >
+              <span>
+                How Lumi works
+                <small>See the tour of the app again</small>
+              </span>
+            </button>
+          </li>
           {PAGES.map((page) => (
             <li key={page.to}>
               <Link to={page.to} className="hm-item">

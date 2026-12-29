@@ -10,10 +10,6 @@ import { useVoicePlayback } from "../../hooks/useVoicePlayback";
 import type { VocabularyWord } from "../../types";
 
 const NOTE = "text-[15px] text-slate-600 dark:text-ink-400";
-const ACCENTS = [
-  ["uk", "UK", "British"],
-  ["us", "US", "American"],
-] as const;
 
 /** Plays the stored sound of one word at a time. */
 function useWordSound(onError: (message: string) => void) {
@@ -35,12 +31,12 @@ function useWordSound(onError: (message: string) => void) {
     []
   );
 
-  async function play(word: string, accent: "uk" | "us") {
+  async function play(word: string) {
     stop();
     const mine = turn.current;
-    setPlaying(`${word} ${accent}`);
+    setPlaying(word);
     try {
-      const url = URL.createObjectURL(await lessonsApi.wordSound(word, accent));
+      const url = URL.createObjectURL(await lessonsApi.wordSound(word));
       if (mine === turn.current) {
         const sound = new Audio(url);
         audio.current = sound;
@@ -85,11 +81,11 @@ export default function VocabularyPage() {
   const { speak, stop: stopSentence, isSpeaking } = useVoicePlayback({ onQuotaExceeded: setProblem });
   const sound = useWordSound(setProblem);
 
-  function sayWord(word: string, accent: "uk" | "us") {
+  function sayWord(word: string) {
     setProblem("");
     stopSentence();
-    if (sound.playing === `${word} ${accent}`) sound.stop();
-    else sound.play(word, accent);
+    if (sound.playing === word) sound.stop();
+    else sound.play(word);
   }
 
   function saySentence({ word, example }: VocabularyWord) {
@@ -106,12 +102,18 @@ export default function VocabularyPage() {
     <div className="flex flex-col gap-[18px]">
       <PageHeader
         title="Your words"
-        subtitle="Words from the lessons you have done. Press UK or US to hear a word clearly, then slowly."
+        subtitle="Words from the lessons you have done. Press the button to hear a word clearly, then slowly."
       />
       {problem ? (
         <p role="alert" className="rounded-xl bg-[#fff3d0] px-4 py-3 text-[15px] font-bold text-[#7c2d12]">
           {problem}
         </p>
+      ) : null}
+
+      {words?.length ? (
+        <Link to="/review" className="w-fit">
+          <Button>Practise old words</Button>
+        </Link>
       ) : null}
 
       {isError ? (
@@ -144,21 +146,16 @@ export default function VocabularyPage() {
               </div>
 
               {item.uk ? (
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {ACCENTS.map(([accent, short, long]) => (
-                    <div key={accent} className="flex items-center gap-2">
-                      <SoundButton
-                        on={sound.playing === `${item.word} ${accent}`}
-                        label={`Hear ${item.word} in ${long} English`}
-                        onClick={() => sayWord(item.word, accent)}
-                      />
-                      <span className="text-[15px] leading-tight text-ink-900 dark:text-ink-100">
-                        <b className="block text-[13px] text-slate-600 dark:text-ink-400">{short}</b>
-                        {/* System fonts have every dictionary symbol; Lumi's own font does not. */}
-                        <span className="font-[system-ui,'DejaVu_Sans',sans-serif]">/{item[accent]}/</span>
-                      </span>
-                    </div>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <SoundButton
+                    on={sound.playing === item.word}
+                    label={`Hear ${item.word}`}
+                    onClick={() => sayWord(item.word)}
+                  />
+                  {/* System fonts have every dictionary symbol; Lumi's own font does not. */}
+                  <span className="font-[system-ui,'DejaVu_Sans',sans-serif] text-[15px] text-ink-900 dark:text-ink-100">
+                    /{item.uk}/
+                  </span>
                 </div>
               ) : null}
 

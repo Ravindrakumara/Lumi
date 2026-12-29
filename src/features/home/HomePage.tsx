@@ -1,33 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useOutletContext } from "react-router-dom";
+import { dailyApi } from "../../api/dailyApi";
 import { lessonsApi } from "../../api/lessonsApi";
-import { progressApi } from "../../api/progressApi";
-import { type Practice, practiceApi } from "../../api/practiceApi";
+import type { Practice } from "../../api/practiceApi";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
+import { useToday } from "../../hooks/useToday";
 import type { Lanterns } from "./RoadScene";
-import { nextLesson } from "../lessons/nextLesson";
 
 /** What every learner page can ask the layout to do. */
 export interface LearnerOutlet {
   openTalk: () => void;
   /** The pronunciation page shows its lanterns on the 3D road. */
   setLanterns: (lanterns: Lanterns | null) => void;
+  /** Lumi is leading the learner through today's steps. */
+  guiding: boolean;
 }
 
-function isToday(iso: string | null | undefined) {
+export function isToday(iso: string | null | undefined) {
   return Boolean(iso) && new Date(iso!).toDateString() === new Date().toDateString();
-}
-
-function Goal({ name, text, done }: { name: string; text: string; done: number }) {
-  return (
-    <>
-      <b>{name}</b>
-      <span>{text}</span>
-      <span className="hm-bar">
-        <i style={{ width: `${Math.min(1, done) * 100}%` }} />
-      </span>
-    </>
-  );
 }
 
 function streakText({ streak, longest_streak, practised_today }: Practice) {
@@ -37,7 +27,7 @@ function streakText({ streak, longest_streak, practised_today }: Practice) {
   return longest_streak > streak ? `${days}. Your best is ${longest_streak}.` : `${days}. Well done!`;
 }
 
-function Week({ practice }: { practice: Practice }) {
+export function Week({ practice }: { practice: Practice }) {
   return (
     <div className="hm-week">
       <p>{streakText(practice)}</p>
@@ -65,15 +55,10 @@ export default function HomePage() {
   const { openTalk } = useOutletContext<LearnerOutlet>();
   const { data: profile } = useMyProfile();
   const save = useSaveProfile();
-  const { data: progress } = useQuery({ queryKey: ["progress"], queryFn: () => progressApi.summary() });
-  const { data: practice } = useQuery({ queryKey: ["practice"], queryFn: practiceApi.get });
+  const { practice, lesson, steps, done, ended, finished, minutes, go, goOn } = useToday(openTalk);
   const { data: lessons, isError } = useQuery({ queryKey: ["lessons", "all"], queryFn: () => lessonsApi.list() });
-
-  const next = nextLesson(lessons ?? [], profile?.cefr_level);
-  const goal = practice?.goal_minutes ?? profile?.daily_talk_minutes ?? 5;
-  const spoken = Math.floor((practice?.talk_seconds ?? 0) / 60);
-  const lessonsToday = (progress?.lessons ?? []).filter((l) => l.is_completed && isToday(l.completed_at)).length;
-  const finished = Number(spoken >= goal) + Number(lessonsToday > 0);
+  const { data: weekly } = useQuery({ queryKey: ["weekly"], queryFn: dailyApi.weekly, staleTime: Infinity });
+  const levelIsDone = Boolean(lessons) && !lesson;
 
   return (
     <>
@@ -92,60 +77,69 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="hm-panel">
-        {next ? (
+      <section className="hm-panel hm-day">
+        {steps.length ? (
           <>
-            <h2>{next.title}</h2>
-            <p className="hm-soft hm-about mb-4 mt-1">
-              {next.description} About {next.duration_minutes} minutes.
-            </p>
-            <Link to={`/lessons/${next.id}`} className="hm-go">
-              Start lesson
-            </Link>
-          </>
-        ) : lessons ? (
-          <>
-            <h2>All open lessons are done</h2>
-            <p className="hm-soft mb-4 mt-1">Well done! Take the level test to see if you are ready to move up.</p>
-            <Link to="/assessment" className="hm-go">
-              Take the level test
-            </Link>
+            <h2>{finished ? "You are finished for today" : ended ? "That is all for today" : `Today: about ${minutes} minutes`}</h2>
+            <ol className="hm-steps">
+              {steps.map((step, i) => (
+                <li key={step.key}>
+                  <button type="button" onClick={() => go(step.key)}>
+                    <i className={step.done ? "done" : ""} aria-hidden="true">
+                      {step.done ? "✓" : i + 1}
+                    </i>
+                    <span>
+                      <b>{step.name}</b>
+                      {step.about}
+                    </span>
+                    <em>{step.done ? "Done" : step.skipped ? "Skipped" : step.share ? step.sofar : ""}</em>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {ended ? (
+              <Link to="/finished" className="hm-go w-full">
+                See my day
+              </Link>
+            ) : (
+              <button type="button" className="hm-go hm-start" onClick={() => goOn()}>
+                {done || steps.some((s) => s.share) ? "Continue today" : "Start today"}
+              </button>
+            )}
           </>
         ) : (
-          <p className="hm-soft">{isError ? "Your lessons could not be loaded. Please try again." : "Finding your next lesson…"}</p>
+          <p className="hm-soft">{isError ? "Your day could not be loaded. Please try again." : "Getting your day ready…"}</p>
         )}
       </section>
 
-      <section className="hm-panel">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h2>Today</h2>
-          <p className="hm-soft">{finished === 2 ? "All done. Well done!" : `${finished} of 2 done`}</p>
-        </div>
-        <div className="hm-goals">
-          <button type="button" className="hm-tile" onClick={openTalk}>
-            <Goal name="Talk" text={`${spoken} of ${goal} min`} done={(practice?.talk_seconds ?? 0) / 60 / goal} />
-          </button>
-          <Link to={next ? `/lessons/${next.id}` : "/lessons"} className="hm-tile">
-            <Goal
-              name="Lesson"
-              text={lessonsToday ? `${lessonsToday} done` : "Not yet"}
-              done={lessonsToday ? 1 : 0}
-            />
+      {weekly?.open ? (
+        <section className="hm-panel">
+          <h2>Your weekly check is ready</h2>
+          <p className="hm-soft mb-4 mt-1">Ten easy minutes. You see what you remember, and you cannot fail.</p>
+          <Link to="/weekly" className="hm-go">
+            Start the check
           </Link>
-        </div>
-        {practice ? <Week practice={practice} /> : null}
-        <div className="mt-3 flex flex-wrap gap-x-6">
-          <Link to="/vocabulary" className="hm-line">
-            Look at your words
+        </section>
+      ) : null}
+
+      {levelIsDone ? (
+        <section className="hm-panel">
+          <h2>All open lessons are done</h2>
+          <p className="hm-soft mb-4 mt-1">Well done! Take the level test to see if you are ready to move up.</p>
+          <Link to="/assessment" className="hm-go">
+            Take the level test
           </Link>
-          <Link to="/pronunciation" className="hm-line">
-            Practise sounds
-          </Link>
-          <Link to="/settings" className="hm-line">
+        </section>
+      ) : null}
+
+      {practice ? (
+        <section className="hm-panel">
+          <Week practice={practice} />
+          <Link to="/settings" className="hm-line mt-2">
             Change my goal
           </Link>
-        </div>
-      </section>
+        </section>
+      ) : null}
     </>
   );
 }

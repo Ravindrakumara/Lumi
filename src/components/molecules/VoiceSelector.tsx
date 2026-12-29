@@ -3,7 +3,7 @@ import { voiceApi } from "../../api/voiceApi";
 import type { Voice } from "../../types";
 import Select from "../atoms/Select";
 
-/** "Jenny, American woman" */
+/** "Sonia, British woman" */
 function describe({ name, accent, gender }: Voice) {
   return `${name}, ${accent} ${gender === "Female" ? "woman" : "man"}`;
 }

@@ -3,6 +3,7 @@ import LearnerLayout from "../layouts/LearnerLayout";
 import AdminLayout from "../layouts/AdminLayout";
 import LearnerLoginPage from "../features/auth/LearnerLoginPage";
 import AdminLoginPage from "../features/auth/AdminLoginPage";
+import NewPasswordPage from "../features/auth/NewPasswordPage";
 import HomePage from "../features/home/HomePage";
 import MePage from "../features/home/MePage";
 import LessonsPage from "../features/lessons/LessonsPage";
@@ -15,31 +16,40 @@ import SettingsPage from "../features/settings/SettingsPage";
 import AdminIndexRedirect from "../features/admin/AdminIndexRedirect";
 import AdminContentUploadPage from "../features/admin/AdminContentUploadPage";
 import AdminUsersPage from "../features/admin/AdminUsersPage";
+import AdminUserPage from "../features/admin/AdminUserPage";
 import AdminLessonsPage from "../features/admin/AdminLessonsPage";
 import AdminMessagesPage from "../features/admin/AdminMessagesPage";
+import AdminMusicPage from "../features/admin/AdminMusicPage";
 import AdminPlansPage from "../features/admin/AdminPlansPage";
 import AdminPronunciationPage from "../features/admin/AdminPronunciationPage";
 import AdminAnalyticsPage from "../features/admin/AdminAnalyticsPage";
 import AdminSecurityPage from "../features/admin/AdminSecurityPage";
 import AdminAccountsPage from "../features/admin/AdminAccountsPage";
-import OnboardingPage from "../features/onboarding/OnboardingPage";
+import DailyPage from "../features/daily/DailyPage";
+import ReviewPage from "../features/daily/ReviewPage";
+import WeeklyPage from "../features/daily/WeeklyPage";
+import FinishedPage from "../features/home/FinishedPage";
+import WelcomePage from "../features/onboarding/WelcomePage";
 import ChoosePlanPage from "../features/subscription/ChoosePlanPage";
 import AssessmentPage from "../features/assessment/AssessmentPage";
 import InvoicesPage from "../features/invoices/InvoicesPage";
 import ProfilePage from "../features/profile/ProfilePage";
 import LanternPage from "../features/pronunciation/LanternPage";
+import TwisterPage from "../features/pronunciation/TwisterPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <LearnerLoginPage /> },
   { path: "/signup", element: <LearnerLoginPage /> },
+  { path: "/forgot", element: <NewPasswordPage /> },
+  { path: "/reset", element: <NewPasswordPage /> },
   { path: "/admin/login", element: <AdminLoginPage /> },
 
   {
     path: "/onboarding",
     element: (
       <ProtectedRoute>
-        <OnboardingPage />
+        <WelcomePage />
       </ProtectedRoute>
     ),
   },
@@ -77,10 +87,15 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <HomePage /> },
+      { path: "finished", element: <FinishedPage /> },
+      { path: "daily", element: <DailyPage /> },
+      { path: "review", element: <ReviewPage /> },
+      { path: "weekly", element: <WeeklyPage /> },
       { path: "me", element: <MePage /> },
       { path: "profile", element: <ProfilePage /> },
       { path: "lessons", element: <LessonsPage /> },
       { path: "pronunciation", element: <LanternPage /> },
+      { path: "twisters", element: <TwisterPage /> },
       { path: "lessons/:lessonId", element: <LessonWorkbenchPage /> },
       { path: "progress", element: <ProgressPage /> },
       { path: "vocabulary", element: <VocabularyPage /> },
@@ -102,10 +117,12 @@ export const routes: RouteObject[] = [
       { index: true, element: <AdminIndexRedirect /> },
       { path: "content", element: <AdminContentUploadPage /> },
       { path: "users", element: <AdminUsersPage /> },
+      { path: "users/:userId", element: <AdminUserPage /> },
       { path: "lessons", element: <AdminLessonsPage /> },
       { path: "pronunciation", element: <AdminPronunciationPage /> },
       { path: "plans", element: <AdminPlansPage /> },
       { path: "messages", element: <AdminMessagesPage /> },
+      { path: "music", element: <AdminMusicPage /> },
       { path: "analytics", element: <AdminAnalyticsPage /> },
       { path: "security", element: <AdminSecurityPage /> },
       { path: "accounts", element: <AdminAccountsPage /> },
