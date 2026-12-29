@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { levelTestApi, type ChoicePartName, type PartState } from "../../api/levelTestApi";
 import Button from "../../components/atoms/Button";
 import Card from "../../components/atoms/Card";
-import { useSettingsStore } from "../../store/settingsStore";
+import { useMyVoice } from "../../hooks/useMyProfile";
+import { usedUp } from "../../utils/plans";
 
 /** The first play and one replay, so it tests listening without feeling like a trap. */
 const MAX_PLAYS = 2;
@@ -60,8 +61,8 @@ function useTask() {
       const next = await task();
       // The overall level may have changed with a finished part.
       if (next && next.result) queryClient.invalidateQueries({ queryKey: ["profile"] });
-    } catch {
-      setError(failure);
+    } catch (error) {
+      setError(usedUp(error) ?? failure);
     } finally {
       setBusy(false);
     }
@@ -82,7 +83,7 @@ function ChoicePart({
   title: string;
   note: string;
 }) {
-  const voiceName = useSettingsStore((s) => s.voiceName);
+  const voiceName = useMyVoice();
   const [test, setTest] = useState<PartState | null>(null);
   const [plays, setPlays] = useState(0);
   const { busy, error, run } = useTask();

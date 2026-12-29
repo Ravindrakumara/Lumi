@@ -5,6 +5,7 @@ import { chatApi } from "../../api/chatApi";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
 import ChatBubble from "../../components/molecules/ChatBubble";
+import { usedUp } from "../../utils/plans";
 
 interface Message {
   role: "user" | "assistant";
@@ -27,8 +28,9 @@ export default function LessonMentorChat({ lessonId }: { lessonId: string }) {
     onSuccess: (responseText) => {
       setMessages((prev) => [...prev, { role: "assistant", text: responseText }]);
     },
-    onError: () => {
-      setMessages((prev) => [...prev, { role: "assistant", text: "Sorry, something went wrong. Please try again." }]);
+    onError: (error) => {
+      const text = usedUp(error) ?? "Sorry, something went wrong. Please try again.";
+      setMessages((prev) => [...prev, { role: "assistant", text }]);
     },
   });
 

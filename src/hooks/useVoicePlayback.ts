@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { voiceApi } from "../api/voiceApi";
+import { useMyVoice } from "./useMyProfile";
 import { useSettingsStore } from "../store/settingsStore";
 
 function cleanSpokenText(text: string): string {
@@ -86,7 +87,8 @@ export function useVoicePlayback({ onQuotaExceeded }: UseVoicePlaybackOptions = 
   // Live 0-1 loudness of the assistant's voice, for animations. A ref for the
   // same reason as useVoiceConversation's levelRef: it changes every frame.
   const levelRef = useRef(0);
-  const { voiceName, voiceMode } = useSettingsStore();
+  const voiceMode = useSettingsStore((s) => s.voiceMode);
+  const voiceName = useMyVoice();
 
   const stop = useCallback(() => {
     generationRef.current += 1;

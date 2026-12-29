@@ -1,5 +1,5 @@
 import { PaperAirplaneIcon, StopCircleIcon } from "@heroicons/react/24/solid";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import Input from "../atoms/Input";
 import Orb, { type OrbState } from "../atoms/Orb";
@@ -22,13 +22,19 @@ const ORB_STATE: Record<string, OrbState> = {
 };
 
 const HINT: Record<string, string> = {
-  idle: "Tap the orb to speak — it listens, thinks, then replies out loud.",
+  idle: "Tap the small ball to speak. Lumi listens and answers out loud.",
   listening: "Listening… say it whenever you're ready.",
   transcribing: "Thinking…",
   responding: "Replying out loud — the mic reopens when Lumi finishes.",
 };
 
-export default function ChatWindow() {
+/** Live 0-1 loudness of both voices, for whoever draws them moving. */
+export interface VoiceLevels {
+  learner: RefObject<number>;
+  lumi: RefObject<number>;
+}
+
+export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
   const [draft, setDraft] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,7 +48,7 @@ export default function ChatWindow() {
   // bubble shows "Stop".
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
 
-  const { messages, quotaExceeded, isPending, send, sendAndWaitForReply, speak, stopSpeaking, isSpeaking } =
+  const { messages, quotaExceeded, isPending, send, sendAndWaitForReply, speak, stopSpeaking, isSpeaking, speechLevelRef } =
     useChatSession({
       onQuotaExceeded: () => stopRef.current?.(),
       // Text mode never talks at you unprompted; the hands-free voice
@@ -92,6 +98,21 @@ export default function ChatWindow() {
     }
   }
 
+  const { levelRef: micLevelRef } = conversation;
+  useEffect(() => {
+    let frame = 0;
+    const copy = () => {
+      voice.learner.current = micLevelRef.current;
+      voice.lumi.current = speechLevelRef.current;
+      frame = requestAnimationFrame(copy);
+    };
+    copy();
+    return () => {
+      cancelAnimationFrame(frame);
+      voice.learner.current = voice.lumi.current = 0;
+    };
+  }, [voice, micLevelRef, speechLevelRef]);
+
   useEffect(() => {
     stopRef.current = conversation.stopConversation;
   }, [conversation.stopConversation]);
@@ -124,7 +145,7 @@ export default function ChatWindow() {
       <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
-        className="flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-[#fdf3d8] p-4 dark:bg-ink-800/40"
+        className="flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-brand-50 p-4 dark:bg-ink-800/40"
       >
         {messages.map((m, i) => (
           <ChatBubble
@@ -151,7 +172,8 @@ export default function ChatWindow() {
       ) : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* Ideas for a first message; after that the space belongs to the talk. */}
+      <div className={`mt-3 flex-wrap items-center gap-2 ${messages.length > 1 ? "hidden" : "flex"}`}>
         {QUICK_ACTIONS.map((sample) => (
           <button
             key={sample}
@@ -187,7 +209,7 @@ export default function ChatWindow() {
       {quotaExceeded ? (
         <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-live-500/30 bg-live-500/10 px-3 py-2 text-sm">
           <span className="text-slate-700 dark:text-ink-100">
-            You've hit today's free limit. Upgrade for a higher daily allowance.
+            You have used all of this in your plan. A bigger plan gives you more.
           </span>
           <Link
             to="/choose-plan"

@@ -22,9 +22,9 @@ export default function Select({ value, onChange, options, label, disabled }: Se
 
   return (
     <Listbox value={value} onChange={onChange} disabled={disabled}>
-      {label ? <Label className="mb-1 block text-sm font-medium text-slate-700">{label}</Label> : null}
+      {label ? <Label className="mb-1 block text-sm font-medium text-slate-700 dark:text-ink-100">{label}</Label> : null}
       <div className="relative">
-        <ListboxButton className="relative w-full cursor-pointer rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-left text-sm shadow-sm transition-colors hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-50">
+        <ListboxButton className="relative w-full cursor-pointer rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-left text-sm shadow-sm transition-colors hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-100">
           <span className="block truncate">{selected?.label}</span>
           <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
             <ChevronUpDownIcon className="h-4 w-4 text-slate-400" />

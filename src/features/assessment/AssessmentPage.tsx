@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { assessmentApi } from "../../api/assessmentApi";
-import { profileApi } from "../../api/profileApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
 import ChatBubble from "../../components/molecules/ChatBubble";
+import { stageOf, useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
 import { useVoicePlayback } from "../../hooks/useVoicePlayback";
 import type { AcousticFeatures, AssessmentResult, AssessmentTurn } from "../../types";
@@ -15,6 +15,7 @@ import "./levelTest.css";
 import LevelScene, { type Joy } from "./scene/LevelScene";
 import LightBall from "./scene/LightBall";
 import type { Walker } from "./scene/world";
+import { usedUp } from "../../utils/plans";
 
 const DIMENSIONS: { key: keyof AssessmentResult; label: string }[] = [
   { key: "vocabulary", label: "Vocabulary" },
@@ -138,9 +139,10 @@ export default function AssessmentPage() {
   const cheer = (level: string) => setJoy({ level, big: false });
   const handleReady = useCallback(() => setReady(true), []);
   // Someone who already has a level need not redo speaking to reach the other parts.
-  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
+  const { data: profile, isLoading: profileLoading } = useMyProfile();
+  const saveProfile = useSaveProfile();
 
-  const { isLoading, isError: startFailed } = useQuery({
+  const { isLoading, isError: startFailed, error: startError } = useQuery({
     queryKey: ["assessment-start"],
     queryFn: async () => {
       const session = await assessmentApi.start();
@@ -247,7 +249,7 @@ export default function AssessmentPage() {
   const lastLearner = transcript.filter((turn) => turn.role === "user").at(-1)?.text;
   const typed = preferTyping || !conversation.isSupported;
   const walking = reached !== stop;
-  const opened = ready && !isLoading;
+  const opened = ready && !isLoading && !profileLoading;
 
   function toggleTalking() {
     if (conversation.isActive) {
@@ -263,6 +265,7 @@ export default function AssessmentPage() {
    * browsers block sound until the learner has touched the page. */
   function chooseWalker(choice: Walker) {
     setWalker(choice);
+    if (choice !== profile?.walker) saveProfile.mutate({ walker: choice }); // the same walker goes on along the road
     if (lastLumi && !mutedRef.current) void playback.speak(lastLumi);
   }
 
@@ -346,7 +349,7 @@ export default function AssessmentPage() {
 
         {voiceError || startFailed ? (
           <p className="lt-error" role="alert">
-            {voiceError ?? "Lumi could not start. Please check your internet and open this page again."}
+            {voiceError ?? usedUp(startError) ?? "Lumi could not start. Please check your internet and open this page again."}
           </p>
         ) : null}
 
@@ -469,7 +472,14 @@ export default function AssessmentPage() {
   } else if (!walker) {
     view = {
       id: "walker",
-      content: (
+      content: profile?.walker ? (
+        <>
+          <Words text="Hi, I am Lumi. Are you ready to walk with me?" />
+          <button type="button" className="lt-main" onClick={() => chooseWalker(profile.walker!)}>
+            I am ready
+          </button>
+        </>
+      ) : (
         <>
           <Words text="Hi, I am Lumi. Who will walk with you?" />
           <div className="lt-row">
@@ -531,7 +541,8 @@ export default function AssessmentPage() {
     <div className="lt-page dark">
       <h1 className="sr-only">Lumi</h1>
       <LevelScene
-        walker={walker}
+        walker={walker ?? profile?.walker ?? null}
+        stage={stageOf(profile?.age)}
         stop={stop}
         talking={stop === TALK && conversation.isActive}
         levelRef={conversation.levelRef}

@@ -11,6 +11,10 @@ export interface PartState {
 }
 
 export const levelTestApi = {
+  /** Latest finished levels of the reading and typing parts. */
+  skills: (): Promise<{ reading: string | null; typing: string | null }> =>
+    client.get("/level-test/skills").then((r) => r.data),
+
   start: (part: ChoicePartName): Promise<PartState> =>
     client.post(`/level-test/${part}/start`).then((r) => r.data),
 

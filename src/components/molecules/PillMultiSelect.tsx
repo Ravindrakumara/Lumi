@@ -13,7 +13,7 @@ export default function PillMultiSelect({ options, value, onChange }: PillMultiS
   }
 
   return (
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div className="flex flex-wrap gap-2">
       {options.map((option) => {
         const selected = value.includes(option);
         return (

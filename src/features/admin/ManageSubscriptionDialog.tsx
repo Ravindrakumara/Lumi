@@ -12,11 +12,6 @@ interface ManageSubscriptionDialogProps {
   onClose: () => void;
 }
 
-const TIER_OPTIONS = [
-  { value: "free", label: "Free" },
-  { value: "premium", label: "Premium" },
-];
-
 export default function ManageSubscriptionDialog({ userId, userLabel, onClose }: ManageSubscriptionDialogProps) {
   const queryClient = useQueryClient();
   const [tierId, setTierId] = useState("free");
@@ -26,6 +21,10 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
     queryFn: () => subscriptionApi.adminGet(userId!),
     enabled: Boolean(userId),
   });
+
+  const { data: open } = useQuery({ queryKey: ["subscription", "tiers"], queryFn: subscriptionApi.listTiers });
+  // A learner may be on a plan that is hidden now.
+  const plans = [...(open ?? []), ...(subscription && !open?.some((t) => t.id === subscription.tier.id) ? [subscription.tier] : [])];
 
   useEffect(() => {
     if (subscription) setTierId(subscription.tier.id);
@@ -55,14 +54,15 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
             </div>
           ) : (
             <div className="mt-4 space-y-4">
-              <Select label="Tier" value={tierId} onChange={setTierId} options={TIER_OPTIONS} />
+              <Select label="Plan" value={tierId} onChange={setTierId} options={plans.map((t) => ({ value: t.id, label: t.name }))} />
               {subscription ? (
-                <p className="text-xs text-slate-400 dark:text-ink-400">
-                  Today's usage: {subscription.usage_today.chat_messages_used}/
-                  {subscription.usage_today.chat_messages_limit} chat,{" "}
-                  {subscription.usage_today.voice_minutes_used}/{subscription.usage_today.voice_minutes_limit} min
-                  voice
-                </p>
+                <ul className="text-sm text-slate-600 dark:text-ink-400">
+                  {subscription.services.map((s) => (
+                    <li key={s.key}>
+                      {s.name}: {s.used.toLocaleString("en")} of {s.limit === null ? "no limit" : s.limit.toLocaleString("en")} {s.unit}
+                    </li>
+                  ))}
+                </ul>
               ) : null}
             </div>
           )}

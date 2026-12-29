@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { accountApi } from "../../api/accountApi";
 import { profileApi } from "../../api/profileApi";
@@ -11,8 +11,11 @@ import Spinner from "../../components/atoms/Spinner";
 import ConfirmDialog from "../../components/organisms/ConfirmDialog";
 import FormField from "../../components/molecules/FormField";
 import PillMultiSelect from "../../components/molecules/PillMultiSelect";
-import { GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
+import VoiceSelector, { useVoices } from "../../components/molecules/VoiceSelector";
+import { GENDER_OPTIONS, GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
 import { useAuth } from "../../hooks/useAuth";
+import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
+import type { Gender } from "../../types";
 
 const MIN_AGE = 5;
 const MAX_AGE = 120;
@@ -34,15 +37,17 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
-  const queryClient = useQueryClient();
   // Same queryKey LearnerLayout uses for the onboarding gate - shares the
   // cache, so opening this page costs no extra request in the common case.
-  const { data: profile, isLoading } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
+  const { data: profile, isLoading } = useMyProfile();
+  const voices = useVoices();
   const { data: programs } = useQuery({ queryKey: ["programs"], queryFn: profileApi.listPrograms });
 
   const [isEditing, setIsEditing] = useState(false);
   const [age, setAge] = useState("");
   const [nativeLanguage, setNativeLanguage] = useState("");
+  const [gender, setGender] = useState<Gender | "">("");
+  const [voice, setVoice] = useState("");
   const [programId, setProgramId] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [about, setAbout] = useState({ occupation: "", interests: "", learning_aim: "" });
@@ -55,6 +60,8 @@ export default function ProfilePage() {
     if (!profile) return;
     setAge(profile.age != null ? String(profile.age) : "");
     setNativeLanguage(profile.native_language || "");
+    setGender(profile.gender ?? "");
+    setVoice(profile.preferred_voice);
     setProgramId(profile.program.id);
     setGoals(profile.learning_goals);
     setAbout({
@@ -66,20 +73,7 @@ export default function ProfilePage() {
     setIsEditing(true);
   }
 
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      profileApi.update({
-        age: age ? Number(age) : undefined,
-        native_language: nativeLanguage || undefined,
-        program_id: programId || undefined,
-        learning_goals: goals,
-        ...about,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
-      setIsEditing(false);
-    },
-  });
+  const saveMutation = useSaveProfile();
 
   const deleteMutation = useMutation({
     mutationFn: accountApi.scheduleDeletion,
@@ -99,7 +93,18 @@ export default function ProfilePage() {
       }
     }
     setAgeError("");
-    saveMutation.mutate();
+    saveMutation.mutate(
+      {
+        age: age ? Number(age) : undefined,
+        gender: gender || undefined,
+        native_language: nativeLanguage || undefined,
+        preferred_voice: voice || undefined,
+        program_id: programId || undefined,
+        learning_goals: goals,
+        ...about,
+      },
+      { onSuccess: () => setIsEditing(false) }
+    );
   }
 
   if (isLoading) return <Spinner />;
@@ -150,11 +155,18 @@ export default function ProfilePage() {
             error={ageError}
           />
           <Select
+            label="Gender"
+            value={gender}
+            onChange={(value) => setGender(value as Gender | "")}
+            options={gender ? GENDER_OPTIONS : [{ value: "", label: "Select..." }, ...GENDER_OPTIONS]}
+          />
+          <Select
             label="Native language"
             value={nativeLanguage}
             onChange={setNativeLanguage}
             options={[{ value: "", label: "Select..." }, ...NATIVE_LANGUAGE_OPTIONS]}
           />
+          <VoiceSelector value={voice} onChange={setVoice} />
           {programOptions.length ? (
             <Select label="Program" value={programId} onChange={setProgramId} options={programOptions} />
           ) : null}
@@ -173,6 +185,11 @@ export default function ProfilePage() {
             </span>
             <PillMultiSelect options={GOAL_OPTIONS} value={goals} onChange={setGoals} />
           </div>
+          {saveMutation.isError ? (
+            <p role="alert" className="text-sm font-bold text-red-600 dark:text-red-300">
+              Your changes were not saved. Please try again.
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
               Cancel
@@ -188,9 +205,16 @@ export default function ProfilePage() {
             <InfoRow label="Name" value={displayName || "—"} />
             <InfoRow label="Email" value={user?.email || "—"} />
             <InfoRow label="Age" value={profile.age != null ? String(profile.age) : "Not set"} />
+            <InfoRow
+              label="Gender"
+              value={GENDER_OPTIONS.find((option) => option.value === profile.gender)?.label ?? "Not set"}
+            />
             <InfoRow label="Native language" value={profile.native_language || "Not set"} />
             <InfoRow label="Program" value={`${profile.program.name} — ${profile.program.goal}`} />
-            <InfoRow label="Preferred voice" value={profile.preferred_voice} />
+            <InfoRow
+              label="Lumi's voice"
+              value={voices.find((option) => option.value === profile.preferred_voice)?.label ?? "—"}
+            />
           </Card>
 
           <Card>

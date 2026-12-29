@@ -3,7 +3,8 @@ import LearnerLayout from "../layouts/LearnerLayout";
 import AdminLayout from "../layouts/AdminLayout";
 import LearnerLoginPage from "../features/auth/LearnerLoginPage";
 import AdminLoginPage from "../features/auth/AdminLoginPage";
-import ChatPage from "../features/chat/ChatPage";
+import HomePage from "../features/home/HomePage";
+import MePage from "../features/home/MePage";
 import LessonsPage from "../features/lessons/LessonsPage";
 import LessonWorkbenchPage from "../features/lessons/LessonWorkbenchPage";
 import ProgressPage from "../features/progress/ProgressPage";
@@ -15,6 +16,9 @@ import AdminIndexRedirect from "../features/admin/AdminIndexRedirect";
 import AdminContentUploadPage from "../features/admin/AdminContentUploadPage";
 import AdminUsersPage from "../features/admin/AdminUsersPage";
 import AdminLessonsPage from "../features/admin/AdminLessonsPage";
+import AdminMessagesPage from "../features/admin/AdminMessagesPage";
+import AdminPlansPage from "../features/admin/AdminPlansPage";
+import AdminPronunciationPage from "../features/admin/AdminPronunciationPage";
 import AdminAnalyticsPage from "../features/admin/AdminAnalyticsPage";
 import AdminSecurityPage from "../features/admin/AdminSecurityPage";
 import AdminAccountsPage from "../features/admin/AdminAccountsPage";
@@ -23,11 +27,12 @@ import ChoosePlanPage from "../features/subscription/ChoosePlanPage";
 import AssessmentPage from "../features/assessment/AssessmentPage";
 import InvoicesPage from "../features/invoices/InvoicesPage";
 import ProfilePage from "../features/profile/ProfilePage";
-import PronunciationPracticePage from "../features/pronunciation/PronunciationPracticePage";
+import LanternPage from "../features/pronunciation/LanternPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <LearnerLoginPage /> },
+  { path: "/signup", element: <LearnerLoginPage /> },
   { path: "/admin/login", element: <AdminLoginPage /> },
 
   {
@@ -58,7 +63,7 @@ export const routes: RouteObject[] = [
   },
 
   // The old dedicated full-screen voice page is gone - the hands-free
-  // conversation now runs inline on the chat orb (ChatWindow.tsx), so
+  // conversation now runs in the floating talk box (TalkBox.tsx), so
   // there's nothing to navigate away to. Kept as a redirect so any old
   // bookmark still lands somewhere sensible.
   { path: "/voice", element: <Navigate to="/" replace /> },
@@ -71,10 +76,11 @@ export const routes: RouteObject[] = [
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <ChatPage /> },
+      { index: true, element: <HomePage /> },
+      { path: "me", element: <MePage /> },
       { path: "profile", element: <ProfilePage /> },
       { path: "lessons", element: <LessonsPage /> },
-      { path: "pronunciation", element: <PronunciationPracticePage /> },
+      { path: "pronunciation", element: <LanternPage /> },
       { path: "lessons/:lessonId", element: <LessonWorkbenchPage /> },
       { path: "progress", element: <ProgressPage /> },
       { path: "vocabulary", element: <VocabularyPage /> },
@@ -97,6 +103,9 @@ export const routes: RouteObject[] = [
       { path: "content", element: <AdminContentUploadPage /> },
       { path: "users", element: <AdminUsersPage /> },
       { path: "lessons", element: <AdminLessonsPage /> },
+      { path: "pronunciation", element: <AdminPronunciationPage /> },
+      { path: "plans", element: <AdminPlansPage /> },
+      { path: "messages", element: <AdminMessagesPage /> },
       { path: "analytics", element: <AdminAnalyticsPage /> },
       { path: "security", element: <AdminSecurityPage /> },
       { path: "accounts", element: <AdminAccountsPage /> },
