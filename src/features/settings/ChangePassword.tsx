@@ -29,12 +29,12 @@ export default function ChangePassword() {
         <Input type="password" className="mt-1" autoComplete="current-password" required value={old} onChange={(e) => setOld(e.target.value)} />
       </label>
       <label className="block text-sm text-slate-700 dark:text-ink-100">
-        New password, 6 letters or numbers, or more
+        New password, 8 letters or numbers, or more
         <Input
           type="password"
           className="mt-1"
           autoComplete="new-password"
-          minLength={6}
+          minLength={8}
           maxLength={72}
           required
           value={password}

@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../../api/authApi";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import { useAuthStore } from "../../store/authStore";
 import { problemOf } from "../daily/parts";
 import "../home/home.css";
@@ -10,26 +11,28 @@ import "../home/home.css";
 export default function NewPasswordPage() {
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
-  const setSession = useAuthStore((s) => s.setSession);
   const token = pathname === "/reset" ? hash.slice(1) : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [show, setShow] = useState(false);
 
-  const ask = useMutation({ mutationFn: () => authApi.forgot(email.trim()) });
+  const captcha = useCaptcha(!token);
+  const notTheSame = Boolean(again) && again !== password;
+
+  // A tick works once, also when the email was sent: the next address needs a new one.
+  const ask = useMutation({ mutationFn: () => authApi.forgot(email.trim(), captcha.ticked), onSettled: captcha.again });
   const change = useMutation({
     mutationFn: () => authApi.reset(token, password),
-    onSuccess: (result) => {
-      // An admin with a second check still has to do it.
-      if ("totp_required" in result) return navigate("/admin/login", { replace: true });
-      setSession(result);
-      navigate(result.user.is_admin ? "/admin" : "/", { replace: true });
+    onSuccess: () => {
+      useAuthStore.getState().logout("Your new password is saved. Now log in with it.");
+      navigate("/login", { replace: true });
     },
   });
   const work = token ? change : ask;
   function submit(e: FormEvent) {
     e.preventDefault();
-    work.mutate();
+    if (!notTheSame) work.mutate();
   }
 
   return (
@@ -64,11 +67,23 @@ export default function NewPasswordPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={8}
                       maxLength={72}
                       required
                     />
-                    <small>Use 6 letters or numbers, or more.</small>
+                    <small>Use 8 letters or numbers, or more.</small>
+                  </label>
+                  <label className="au-field">
+                    The same password again
+                    <input
+                      type={show ? "text" : "password"}
+                      value={again}
+                      onChange={(e) => setAgain(e.target.value)}
+                      autoComplete="new-password"
+                      aria-invalid={notTheSame}
+                      required
+                    />
+                    {notTheSame ? <small role="status">The two passwords are not the same yet.</small> : null}
                   </label>
                   <button type="button" className="hm-line" onClick={() => setShow(!show)}>
                     {show ? "Hide password" : "Show password"}
@@ -80,13 +95,14 @@ export default function NewPasswordPage() {
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
                 </label>
               )}
+              {captcha.box}
               {work.isError ? (
                 <p role="alert" className="au-error">
                   {problemOf(work.error)}
                 </p>
               ) : null}
-              <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={work.isPending}>
-                {work.isPending ? "Please wait…" : token ? "Save and log in" : "Send the link"}
+              <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={work.isPending || captcha.missing || notTheSame}>
+                {work.isPending ? "Please wait…" : token ? "Save the new password" : "Send the link"}
               </button>
             </form>
             {change.isError ? (

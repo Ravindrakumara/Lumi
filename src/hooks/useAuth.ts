@@ -4,7 +4,7 @@ import { authApi } from "../api/authApi";
 import { useAuthStore } from "../store/authStore";
 import type { AuthResponse, LoginResult } from "../types";
 
-export type AuthApiError = AxiosError<{ detail: string }>;
+export type AuthApiError = AxiosError<{ detail: string; captcha?: boolean }>;
 
 export function useAuth() {
   const { token, user } = useAuthStore();
@@ -19,8 +19,8 @@ export function useAuth() {
   // Returns LoginResult, not always a real session - a caller (e.g.
   // AdminLoginPage) must check `"totp_required" in result` before
   // assuming login is complete. Only stores a session when it's real.
-  const loginMutation = useMutation<LoginResult, AuthApiError, { email: string; password: string }>({
-    mutationFn: ({ email, password }) => authApi.login(email, password),
+  const loginMutation = useMutation<LoginResult, AuthApiError, { email: string; password: string; captcha?: string }>({
+    mutationFn: ({ email, password, captcha }) => authApi.login(email, password, captcha),
     onSuccess: (data) => {
       if ("token" in data) useAuthStore.getState().setSession(data);
     },
@@ -34,9 +34,9 @@ export function useAuth() {
   const registerMutation = useMutation<
     AuthResponse,
     AuthApiError,
-    { email: string; name: string; password: string }
+    { email: string; name: string; password: string; captcha: string }
   >({
-    mutationFn: ({ email, name, password }) => authApi.register(email, name, password),
+    mutationFn: ({ email, name, password, captcha }) => authApi.register(email, name, password, captcha),
     onSuccess: (data) => useAuthStore.getState().setSession(data),
   });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Button, { type ButtonVariant } from "../atoms/Button";
 import FormField from "../molecules/FormField";
 import GoogleSignInButton from "./GoogleSignInButton";
@@ -13,6 +13,9 @@ interface AuthFormProps {
   onOAuthSuccess?: () => void;
   onOAuthTotpRequired?: (pendingToken: string) => void;
   pending?: boolean;
+  /** "I'm not a robot", after a few wrong passwords. */
+  captcha?: ReactNode;
+  waiting?: boolean;
   error?: string;
 }
 
@@ -25,6 +28,8 @@ export default function AuthForm({
   onOAuthSuccess,
   onOAuthTotpRequired,
   pending,
+  captcha,
+  waiting,
   error,
 }: AuthFormProps) {
   const [email, setEmail] = useState("");
@@ -53,12 +58,12 @@ export default function AuthForm({
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         required
-        minLength={6}
       />
 
+      {captcha}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <Button type="submit" variant={tone} loading={pending} className="w-full">
+      <Button type="submit" variant={tone} loading={pending} disabled={waiting} className="w-full">
         Log in
       </Button>
 
