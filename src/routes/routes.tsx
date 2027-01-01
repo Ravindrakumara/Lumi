@@ -44,6 +44,7 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <LearnerLoginPage /> },
   { path: "/forgot", element: <NewPasswordPage /> },
   { path: "/reset", element: <NewPasswordPage /> },
+  { path: "/welcome", element: <NewPasswordPage /> },
   { path: "/admin/login", element: <AdminLoginPage /> },
 
   {

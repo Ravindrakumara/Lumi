@@ -22,8 +22,11 @@ export default function LearnerLoginPage() {
   const [robotCheck, setRobotCheck] = useState(false);
   const captcha = useCaptcha(isNew || robotCheck);
 
+  const byEmail = isNew && captcha.joinByEmail;
+  const [sent, setSent] = useState(false);
+
   const { autofilled, onAnimationStart } = useAutofilled();
-  const empty = isNew ? !name.trim() || !email || !password : !autofilled && (!email || !password);
+  const empty = isNew ? !name.trim() || !email || (!byEmail && !password) : !autofilled && (!email || !password);
 
   const goHome = () => navigate("/", { replace: true });
   const pending = loginPending || registerPending;
@@ -43,7 +46,11 @@ export default function LearnerLoginPage() {
     setGoogleError("");
     try {
       if (isNew) {
-        await register({ email, name: name.trim(), password, captcha: captcha.ticked });
+        const result = await register({ email, name: name.trim(), password: byEmail ? "" : password, captcha: captcha.ticked });
+        if ("sent" in result) {
+          setSent(true);
+          return;
+        }
       } else {
         const result = await login({ email, password, captcha: captcha.ticked });
         if ("totp_required" in result) {
@@ -58,6 +65,28 @@ export default function LearnerLoginPage() {
       return; // shown above the button
     }
     goHome();
+  }
+
+  if (sent && isNew) {
+    return (
+      <div className="au">
+        <div className="au-words">
+          <strong>Lumi</strong>
+          <p>Speak English, one step at a time.</p>
+        </div>
+        <main className="au-card">
+          <h1>Look in your email</h1>
+          <p className="mt-3" role="status">
+            We sent an email to <b className="break-all">{email.trim()}</b>. Press the button in it to go on. Look in your spam folder too.
+          </p>
+          <p className="mt-3 text-center">
+            <Link to="/login" className="hm-line" onClick={() => setSent(false)}>
+              Back to log in
+            </Link>
+          </p>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -86,17 +115,20 @@ export default function LearnerLoginPage() {
               required
             />
           </label>
-          <label className="au-field">
-            Password
-            <PasswordInput
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={isNew ? "new-password" : "current-password"}
-              minLength={isNew ? 8 : undefined}
-              required
-            />
-            {isNew ? <small>Use 8 letters or numbers, or more.</small> : null}
-          </label>
+          {byEmail ? null : (
+            <label className="au-field">
+              Password
+              <PasswordInput
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={isNew ? "new-password" : "current-password"}
+                minLength={isNew ? 8 : undefined}
+                required
+              />
+              {isNew ? <small>Use 8 letters or numbers, or more.</small> : null}
+            </label>
+          )}
+          {byEmail ? <p className="mt-2 text-sm">We send you an email. You choose your password there.</p> : null}
           {isNew ? null : (
             <Link to="/forgot" className="hm-line">
               Forgot your password?
