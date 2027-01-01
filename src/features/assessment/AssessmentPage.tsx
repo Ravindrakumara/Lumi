@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom";
 import { assessmentApi } from "../../api/assessmentApi";
 import { levelTestApi } from "../../api/levelTestApi";
+import { myDataApi } from "../../api/myDataApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
 import ChatBubble from "../../components/molecules/ChatBubble";
+import WhatWeSave from "../../components/molecules/WhatWeSave";
 import { stageOf, useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
 import { useVoicePlayback } from "../../hooks/useVoicePlayback";
@@ -154,8 +156,20 @@ export default function AssessmentPage() {
     gcTime: 0,
   });
 
+  // Nothing is asked before the learner knows what is saved.
+  const { data: notice, isLoading: noticeLoading } = useQuery({
+    queryKey: ["my-data", "notice"],
+    queryFn: myDataApi.notice,
+    staleTime: Infinity,
+  });
+  const readNotice = useMutation({
+    mutationFn: myDataApi.noticeRead,
+    onSuccess: () => queryClient.setQueryData(["my-data", "notice"], { keep_days: notice?.keep_days ?? 0, read: true }),
+  });
+
   const { isLoading, isError: startFailed, error: startError } = useQuery({
     queryKey: ["assessment-start"],
+    enabled: Boolean(notice?.read),
     queryFn: async () => {
       const session = await assessmentApi.start();
       setSessionId(session.id);
@@ -177,6 +191,7 @@ export default function AssessmentPage() {
         // invalidate it now so navigating there doesn't show a stale
         // "still gated" redirect back to this page.
         queryClient.invalidateQueries({ queryKey: ["profile"] });
+        queryClient.invalidateQueries({ queryKey: ["level-test", "skills"] });
       }
     },
   });
@@ -261,7 +276,7 @@ export default function AssessmentPage() {
   const lastLearner = transcript.filter((turn) => turn.role === "user").at(-1)?.text;
   const typed = preferTyping || !conversation.isSupported;
   const walking = reached !== stop;
-  const opened = ready && !isLoading && !profileLoading;
+  const opened = ready && !isLoading && !profileLoading && !noticeLoading;
 
   function toggleTalking() {
     if (conversation.isActive) {
@@ -288,7 +303,10 @@ export default function AssessmentPage() {
     setStop(READ);
   }
 
-  const goToDashboard = () => navigate("/", { replace: true });
+  function goToDashboard() {
+    queryClient.invalidateQueries({ queryKey: ["level-test", "skills"] });
+    navigate("/", { replace: true });
+  }
 
   /** From the top: the scene fades into the Lumi name, then the dashboard opens. */
   function finish() {
@@ -449,10 +467,13 @@ export default function AssessmentPage() {
               {DIMENSIONS.map(({ key, label }) => {
                 const dim = result[key] as { score: number | null; evidence: string } | null | undefined;
                 return (
-                  <p key={key} className="lt-score">
-                    <span>{label}</span>
-                    <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not tested"}</b>
-                  </p>
+                  <div key={key}>
+                    <p className="lt-score">
+                      <span>{label}</span>
+                      <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not tested"}</b>
+                    </p>
+                    {dim?.evidence ? <p className="lt-note">{dim.evidence}</p> : null}
+                  </div>
                 );
               })}
             </details>
@@ -483,6 +504,22 @@ export default function AssessmentPage() {
   let view: { id: string; content: ReactNode };
   if (!opened) {
     view = { id: "wait", content: null };
+  } else if (!notice?.read) {
+    view = {
+      id: "notice",
+      content: (
+        <>
+          <Words text="Before we start: your words are yours." />
+          <div className="lt-card">
+            <WhatWeSave keepDays={notice?.keep_days ?? 0} />
+          </div>
+          {readNotice.isError ? <p className="lt-note">This did not work. Please try again.</p> : null}
+          <button type="button" className="lt-main" disabled={readNotice.isPending} onClick={() => readNotice.mutate()}>
+            I understand
+          </button>
+        </>
+      ),
+    };
   } else if (!walker) {
     view = {
       id: "walker",

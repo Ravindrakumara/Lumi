@@ -25,9 +25,25 @@ export interface PartClock {
   again: boolean;
 }
 
+export interface Skill {
+  key: "speaking" | "listening" | "reading" | "writing";
+  name: string;
+  /** null: not tested, never guessed. */
+  level: string | null;
+  day: string | null;
+  why: string[];
+  /** The learner's own words. */
+  said: string | null;
+}
+
+export interface Skills {
+  skills: Skill[];
+  weakest: Skill["key"] | null;
+}
+
 export const levelTestApi = {
-  /** Latest finished levels of the reading and typing parts. */
-  skills: (): Promise<{ reading: string | null; typing: string | null }> =>
+  /** The level of each skill, why, and the weakest one. */
+  skills: (): Promise<Skills> =>
     client.get("/level-test/skills").then((r) => r.data),
 
   clock: (part: TimedPart): Promise<PartClock> => client.get(`/level-test/${part}/clock`).then((r) => r.data),
