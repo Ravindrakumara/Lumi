@@ -5,6 +5,7 @@ import { plansApi } from "../../api/plansApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Spinner from "../../components/atoms/Spinner";
+import { useAuthStore } from "../../store/authStore";
 import { price } from "../../utils/plans";
 import { formatCents, invoiceStatusLabel, invoiceStatusTone } from "../invoices/format";
 import InvoicePreviewDialog from "../invoices/InvoicePreviewDialog";
@@ -23,7 +24,8 @@ const month = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-G
 export default function AdminUserPage() {
   const { userId = "" } = useParams();
   const navigate = useNavigate();
-  const { data: user, isError } = useQuery({ queryKey: ["admin", "person", userId], queryFn: () => plansApi.person(userId) });
+  const isOwner = useAuthStore((s) => s.user?.admin_role === "root_admin");
+  const { data: user, isError, refetch } = useQuery({ queryKey: ["admin", "person", userId], queryFn: () => plansApi.person(userId) });
   const [open, setOpen] = useState<"plan" | "delete" | null>(null);
   const [bill, setBill] = useState<string | null>(null);
 
@@ -157,7 +159,7 @@ export default function AdminUserPage() {
         )}
       </section>
 
-      <InvoicePreviewDialog invoiceId={bill} onClose={() => setBill(null)} readOnly />
+      <InvoicePreviewDialog invoiceId={bill} onClose={() => setBill(null)} onPaid={isOwner ? () => void refetch() : undefined} />
       <ManageSubscriptionDialog userId={open === "plan" ? user.id : null} userLabel={`${user.name} (${user.email})`} onClose={() => setOpen(null)} />
       {open === "delete" ? (
         <DeleteUserDialog user={user} onClose={() => setOpen(null)} onDeleted={() => navigate("/admin/users", { replace: true })} />

@@ -9,11 +9,11 @@ import { formatCents, invoiceStatusLabel, invoiceStatusTone } from "./format";
 interface InvoicePreviewDialogProps {
   invoiceId: string | null;
   onClose: () => void;
-  /** An admin looks at the bill of a learner. */
-  readOnly?: boolean;
+  /** The owner writes down that the money of this learner arrived. Runs after that. */
+  onPaid?: () => void;
 }
 
-export default function InvoicePreviewDialog({ invoiceId, onClose, readOnly = false }: InvoicePreviewDialogProps) {
+export default function InvoicePreviewDialog({ invoiceId, onClose, onPaid }: InvoicePreviewDialogProps) {
   const queryClient = useQueryClient();
 
   const { data: invoice, isLoading } = useQuery({
@@ -25,8 +25,8 @@ export default function InvoicePreviewDialog({ invoiceId, onClose, readOnly = fa
   const payMutation = useMutation({
     mutationFn: (id: string) => invoiceApi.pay(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["invoice", invoiceId] });
+      onPaid?.();
     },
   });
 
@@ -83,9 +83,9 @@ export default function InvoicePreviewDialog({ invoiceId, onClose, readOnly = fa
             <Button variant="secondary" onClick={() => window.print()}>
               Print or save
             </Button>
-            {!readOnly && invoice.status !== "paid" && invoice.amount_cents > 0 ? (
+            {onPaid && invoice.status !== "paid" && invoice.amount_cents > 0 ? (
               <Button onClick={() => payMutation.mutate(invoice.id)} loading={payMutation.isPending}>
-                Pay
+                The money arrived
               </Button>
             ) : null}
           </div>
