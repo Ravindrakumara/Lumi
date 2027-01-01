@@ -1,5 +1,6 @@
 import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
 import { oauthApi } from "../../api/oauthApi";
 import { useAuthStore } from "../../store/authStore";
 
@@ -34,7 +35,10 @@ export default function GoogleSignInButton({ onSuccess, onError, onTotpRequired 
       useAuthStore.getState().setSession(data);
       onSuccess();
     },
-    onError: () => onError("Google sign-in failed. Please try again."),
+    onError: (error: AxiosError<{ detail?: unknown }>) => {
+      const why = error.response?.data?.detail;
+      onError(error.response?.status === 401 && typeof why === "string" ? why : "Google sign-in failed. Please try again.");
+    },
   });
 
   if (!providers?.google.enabled || !providers.google.client_id) return null;

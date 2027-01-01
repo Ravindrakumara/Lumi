@@ -20,8 +20,13 @@ export const authApi = {
   reset: (token: string, password: string): Promise<LoginResult> =>
     client.post("/auth/reset", { token, password }).then((r) => r.data),
 
-  changePassword: (old: string, password: string): Promise<void> =>
-    client.post("/auth/password", { old, password }).then(() => undefined),
+  /** Every other login ends; this device goes on with the new token. */
+  changePassword: (old: string, password: string): Promise<{ token: string }> =>
+    client.post("/auth/password", { old, password }).then((r) => r.data),
+
+  /** Ends the login on the server. */
+  logout: (token: string): Promise<void> =>
+    client.post("/auth/logout", null, { headers: { Authorization: `Bearer ${token}` } }).then(() => undefined),
 
   me: (): Promise<User> => client.get("/auth/me").then((r) => r.data),
 };

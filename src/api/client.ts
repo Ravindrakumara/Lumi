@@ -12,7 +12,7 @@ export const client = axios.create({
 
 client.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -21,8 +21,12 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      useAuthStore.getState().logout();
+    // Only when the login that works now was refused: not for a wrong password,
+    // and not for a late answer to an older login.
+    const { token, logout } = useAuthStore.getState();
+    if (error.response?.status === 401 && token && error.config?.headers?.Authorization === `Bearer ${token}`) {
+      const why = error.response.data?.detail;
+      logout(typeof why === "string" ? why : "Please log in again.");
     }
     return Promise.reject(error);
   }

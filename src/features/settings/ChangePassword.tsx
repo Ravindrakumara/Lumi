@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { authApi } from "../../api/authApi";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
+import { useAuthStore } from "../../store/authStore";
 import { problemOf } from "../daily/parts";
 
 export default function ChangePassword() {
@@ -10,7 +11,8 @@ export default function ChangePassword() {
   const [password, setPassword] = useState("");
   const change = useMutation({
     mutationFn: () => authApi.changePassword(old, password),
-    onSuccess: () => {
+    onSuccess: ({ token }) => {
+      useAuthStore.getState().setToken(token);
       setOld("");
       setPassword("");
     },
@@ -46,7 +48,7 @@ export default function ChangePassword() {
       ) : null}
       {change.isSuccess ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-bold text-emerald-950">
-          Your new password is saved.
+          Your new password is saved. Other devices are logged out.
         </p>
       ) : null}
       <Button type="submit" loading={change.isPending}>

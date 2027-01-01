@@ -7,7 +7,14 @@ import type { AuthResponse, LoginResult } from "../types";
 export type AuthApiError = AxiosError<{ detail: string }>;
 
 export function useAuth() {
-  const { token, user, logout } = useAuthStore();
+  const { token, user } = useAuthStore();
+
+  function logout() {
+    // The screen does not wait: without a connection the person is still out here.
+    const now = useAuthStore.getState().token; // it can be newer than the one on the screen
+    if (now) authApi.logout(now).catch(() => undefined);
+    useAuthStore.getState().logout();
+  }
 
   // Returns LoginResult, not always a real session - a caller (e.g.
   // AdminLoginPage) must check `"totp_required" in result` before

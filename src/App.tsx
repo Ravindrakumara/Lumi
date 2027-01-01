@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useRoutes } from "react-router-dom";
+import LoginNotice from "./components/organisms/LoginNotice";
 import { useDayTime } from "./hooks/useDayTime";
 import { routes } from "./routes/routes";
 import { useSettingsStore } from "./store/settingsStore";
@@ -18,5 +19,11 @@ export default function App() {
     else root.dataset.time = time.name;
   }, [isAdmin, adminDark, time.dark, time.name]);
 
-  return useRoutes(routes);
+  const page = useRoutes(routes);
+  return (
+    <>
+      <LoginNotice />
+      {page}
+    </>
+  );
 }
