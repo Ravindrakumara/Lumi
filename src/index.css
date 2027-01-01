@@ -378,3 +378,10 @@ h3,
     width: 100%;
   }
 }
+
+/* Tells useAutofilled that the browser filled in a saved login. */
+@keyframes autofilled { to { --autofilled: 1; } }
+input:autofill { animation: autofilled 1ms; }
+
+/* Edge draws an eye of its own. */
+input::-ms-reveal { display: none; }

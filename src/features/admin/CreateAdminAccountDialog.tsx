@@ -62,7 +62,7 @@ export default function CreateAdminAccountDialog({ open, onClose }: CreateAdminA
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
+              minLength={8}
               required
             />
             <Select
