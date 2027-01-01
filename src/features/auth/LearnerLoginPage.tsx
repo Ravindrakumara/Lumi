@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../components/organisms/GoogleSignInButton";
-import { useAuth } from "../../hooks/useAuth";
+import { useAuth, type AuthApiError } from "../../hooks/useAuth";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import "../home/home.css";
 
 /** Log in at /login and sign up at /signup: one page, so typed text is kept
@@ -15,6 +16,10 @@ export default function LearnerLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [googleError, setGoogleError] = useState("");
+
+  // On sign up always; on login after a few wrong passwords, when the server says so.
+  const [robotCheck, setRobotCheck] = useState(false);
+  const captcha = useCaptcha(isNew || robotCheck);
 
   const goHome = () => navigate("/", { replace: true });
   const pending = loginPending || registerPending;
@@ -34,15 +39,18 @@ export default function LearnerLoginPage() {
     setGoogleError("");
     try {
       if (isNew) {
-        await register({ email, name: name.trim(), password });
+        await register({ email, name: name.trim(), password, captcha: captcha.ticked });
       } else {
-        const result = await login({ email, password });
+        const result = await login({ email, password, captcha: captcha.ticked });
         if ("totp_required" in result) {
           setGoogleError("This account needs one more check. Please use the admin login page.");
           return;
         }
       }
-    } catch {
+    } catch (problem) {
+      const answer = (problem as AuthApiError).response;
+      if (answer?.data?.captcha || answer?.status === 400) setRobotCheck(true);
+      captcha.again();
       return; // shown above the button
     }
     goHome();
@@ -81,10 +89,10 @@ export default function LearnerLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isNew ? "new-password" : "current-password"}
-              minLength={6}
+              minLength={isNew ? 8 : undefined}
               required
             />
-            {isNew ? <small>Use 6 letters or numbers, or more.</small> : null}
+            {isNew ? <small>Use 8 letters or numbers, or more.</small> : null}
           </label>
           <button type="button" className="hm-line" onClick={() => setShowPassword(!showPassword)}>
             {showPassword ? "Hide password" : "Show password"}
@@ -95,13 +103,14 @@ export default function LearnerLoginPage() {
             </Link>
           )}
 
+          {captcha.box}
           {error ? (
             <p role="alert" className="au-error">
               {error}
             </p>
           ) : null}
 
-          <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending}>
+          <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending || captcha.missing}>
             {pending ? "Please wait…" : isNew ? "Create account" : "Log in"}
           </button>
         </form>
