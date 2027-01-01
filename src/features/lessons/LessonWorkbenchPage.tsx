@@ -1,13 +1,14 @@
 import { ArrowLeftIcon, CheckIcon, StarIcon } from "@heroicons/react/24/solid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { lessonsApi, type NextLesson } from "../../api/lessonsApi";
 import Card from "../../components/atoms/Card";
 import Input from "../../components/atoms/Input";
 import Spinner from "../../components/atoms/Spinner";
 import TextArea from "../../components/atoms/TextArea";
 import type { Exercise, ExerciseResult, LessonDetail, LessonProgress } from "../../types";
+import type { LearnerOutlet } from "../home/HomePage";
 import LessonMentorChat from "./LessonMentorChat";
 
 interface AnsweredStep {
@@ -115,6 +116,7 @@ function Question({ exercise, answer }: { exercise: Exercise; answer: string }) 
 export default function LessonWorkbenchPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
+  const { guiding } = useOutletContext<LearnerOutlet>();
   // Handed back by the server when this lesson is finished, so the learner
   // continues straight on instead of returning to the catalogue to work
   // out where they had got to.
@@ -192,6 +194,7 @@ export default function LessonWorkbenchPage() {
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
       queryClient.invalidateQueries({ queryKey: ["progress"] });
       queryClient.invalidateQueries({ queryKey: ["practice"] });
+      queryClient.invalidateQueries({ queryKey: ["achievements"] });
       queryClient.invalidateQueries({ queryKey: ["vocabulary"] });
     },
   });
@@ -382,7 +385,7 @@ export default function LessonWorkbenchPage() {
           </Card>
         ) : null}
 
-        {nextLesson ? (
+        {guiding ? null /* the day goes on with the next step */ : nextLesson ? (
           <section className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[24px] bg-brand-600 px-6 py-5 text-white">
             <div className="min-w-[220px] flex-1">
               <p className="text-[15px] text-brand-100">Next lesson</p>

@@ -1,0 +1,29 @@
+/* The first minutes: the learner's road, and one thing at a time beside it. */
+.hm.wl { background: var(--hm-rail); }
+.wl .hm-main { justify-content: center; padding-bottom: 24px; }
+.wl-name { position: absolute; z-index: 1; left: 32px; top: 24px; color: var(--hm-title); font: 800 clamp(44px, 5vw, 72px)/1 var(--font-display); text-shadow: 0 1px 14px var(--hm-shade), 0 0 3px var(--hm-shade); }
+.wl-panel { padding: 30px; animation: wl-in 0.45s ease-out; }
+.wl-panel, .wl-panel form { display: grid; justify-items: start; gap: 14px; }
+.wl-panel h1 { font: 800 clamp(29px, 3vw, 40px)/1.1 var(--font-display); text-wrap: balance; }
+.wl-panel p { max-width: 38em; font-size: 18px; }
+.wl-panel .hm-list { width: 100%; }
+.wl-panel .hm-item { min-height: 56px; font-size: 18px; font-weight: 700; }
+.wl-panel .hm-item:disabled { opacity: 0.6; }
+.wl-panel .hm-go { min-height: 56px; font-size: 20px; }
+.wl-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wl-two .hm-item { min-height: 48px; padding-block: 6px; font-size: 16px; }
+.wl-back { gap: 6px; margin: -10px 0 -8px; font-size: 15px; }
+.wl-type { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.wl-type input { flex: 1; min-width: 150px; min-height: 56px; padding: 0 18px; border: 2px solid var(--hm-line); border-radius: 18px; background: var(--hm-tint); color: var(--hm-ink); font-size: 18px; }
+.wl-type input:focus { outline: none; border-color: var(--hm-go); }
+.wl-ball { display: grid; justify-items: center; width: 100%; font-weight: 700; }
+.wl-links { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.wl-panel .wl-reply { font: 800 24px/1.2 var(--font-display); }
+.wl-tip { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: #ffd257; color: #2c2140; }
+@keyframes wl-in { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 860px) {
+  .wl-name { left: 18px; top: 16px; }
+  .hm.wl .hm-main { padding-bottom: 24px; }
+  .wl-panel { padding: 22px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .wl-panel { animation: none; } }

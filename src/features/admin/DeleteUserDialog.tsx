@@ -7,13 +7,22 @@ import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
 import type { User } from "../../types";
 
+interface DeleteUserDialogProps {
+  user: Pick<User, "id" | "name" | "email">;
+  onClose: () => void;
+  onDeleted?: () => void;
+}
+
 /** Deletes a learner for ever. The email is typed, so a wrong row is never deleted by one click. */
-export default function DeleteUserDialog({ user, onClose }: { user: User; onClose: () => void }) {
+export default function DeleteUserDialog({ user, onClose, onDeleted }: DeleteUserDialogProps) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const remove = useMutation<void, AxiosError<{ detail: unknown }>>({
     mutationFn: () => adminApi.deleteUser(user.id, email.trim()),
     onSuccess: () => {
+      // Leave the page of this user first, so that it is not asked for again.
+      onDeleted?.();
+      queryClient.removeQueries({ queryKey: ["admin", "person", user.id] });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
       onClose();
     },

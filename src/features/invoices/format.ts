@@ -1,5 +1,5 @@
 export function formatCents(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(cents / 100);
 }
 
 // A $0 invoice (Free tier) is never actually owed - labeling it "Unpaid"

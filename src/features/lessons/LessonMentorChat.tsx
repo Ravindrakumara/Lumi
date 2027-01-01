@@ -10,6 +10,7 @@ import { usedUp } from "../../utils/plans";
 interface Message {
   role: "user" | "assistant";
   text: string;
+  correction?: string | null;
 }
 
 /** A separate, lesson-scoped mini-chat - not the same conversation as the
@@ -25,8 +26,13 @@ export default function LessonMentorChat({ lessonId }: { lessonId: string }) {
 
   const sendMutation = useMutation({
     mutationFn: (text: string) => chatApi.send(text, `lesson-${lessonId}`, lessonId),
-    onSuccess: (responseText) => {
-      setMessages((prev) => [...prev, { role: "assistant", text: responseText }]);
+    onSuccess: ({ response, correction }) => {
+      // Nothing else can be sent while waiting, so the last message is the learner's.
+      setMessages((prev) => [
+        ...prev.slice(0, -1),
+        { ...prev[prev.length - 1], correction },
+        { role: "assistant", text: response },
+      ]);
     },
     onError: (error) => {
       const text = usedUp(error) ?? "Sorry, something went wrong. Please try again.";
@@ -72,7 +78,7 @@ export default function LessonMentorChat({ lessonId }: { lessonId: string }) {
       {messages.length > 0 ? (
         <div className="max-h-48 space-y-2 overflow-y-auto">
           {messages.map((m, i) => (
-            <ChatBubble key={i} role={m.role} text={m.text} />
+            <ChatBubble key={i} role={m.role} text={m.text} correction={m.correction} />
           ))}
           {sendMutation.isPending ? <ChatBubble role="assistant" text="Typing… ⏳" /> : null}
         </div>

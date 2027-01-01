@@ -13,5 +13,15 @@ export const authApi = {
   verifyTotp: (totpPendingToken: string, code: string): Promise<AuthResponse> =>
     client.post("/auth/login/totp", { totp_pending_token: totpPendingToken, code }).then((r) => r.data),
 
+  /** The answer is the same for every address. */
+  forgot: (email: string): Promise<void> => client.post("/auth/forgot", { email }).then(() => undefined),
+
+  /** `token` comes from the link in the email. */
+  reset: (token: string, password: string): Promise<LoginResult> =>
+    client.post("/auth/reset", { token, password }).then((r) => r.data),
+
+  changePassword: (old: string, password: string): Promise<void> =>
+    client.post("/auth/password", { old, password }).then(() => undefined),
+
   me: (): Promise<User> => client.get("/auth/me").then((r) => r.data),
 };

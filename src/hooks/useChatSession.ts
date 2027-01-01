@@ -30,6 +30,7 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
   const sessionId = useChatStore((s) => s.sessionId);
   const quotaExceeded = useChatStore((s) => s.quotaExceeded);
   const addMessage = useChatStore((s) => s.addMessage);
+  const addReply = useChatStore((s) => s.addReply);
   const setQuotaExceeded = useChatStore((s) => s.setQuotaExceeded);
 
   // Lets sendAndWaitForReply() know when a turn (LLM response AND its
@@ -55,10 +56,10 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
   const sendMutation = useMutation({
     mutationFn: ({ text, spoken }: { text: string; spoken: boolean }) =>
       chatApi.send(text, sessionId, undefined, spoken),
-    onSuccess: async (responseText) => {
+    onSuccess: async ({ response: responseText, correction }) => {
       // Stored as the model's raw Markdown - ChatBubble escapes and
       // renders it, so nothing here needs to pre-mangle line breaks.
-      addMessage({ role: "assistant", text: responseText });
+      addReply(responseText, correction);
       // A brand-new conversation only exists once its first turn is
       // stored, so the list has to be refetched or it would not appear
       // until a reload. Also keeps each card's preview and count current.

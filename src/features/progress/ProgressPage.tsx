@@ -4,6 +4,8 @@ import { assessmentApi } from "../../api/assessmentApi";
 import { levelTestApi } from "../../api/levelTestApi";
 import { profileApi } from "../../api/profileApi";
 import { progressApi } from "../../api/progressApi";
+import SmallStep from "../home/SmallStep";
+import { dailyApi } from "../../api/dailyApi";
 import { BANDS, BAND_NAMES } from "../../constants/cefr";
 
 export default function ProgressPage() {
@@ -16,11 +18,14 @@ export default function ProgressPage() {
     queryFn: () => progressApi.achievements(),
   });
 
+  const { data: weekly } = useQuery({ queryKey: ["weekly"], queryFn: dailyApi.weekly, staleTime: Infinity });
+
   const level = profile?.cefr_level ?? "";
   const above = BANDS[BANDS.indexOf(level) + 1];
   const listening = interview?.listening?.score;
   const skills: [string, string | null | undefined][] = [
-    ["Speaking", interview?.cefr_level],
+    // A typed talk shows no speaking: nobody heard the learner.
+    ["Speaking", interview?.fluency_hesitation.score != null ? interview.cefr_level : null],
     ["Listening", listening ? BANDS[listening - 1] : null],
     ["Reading", written?.reading],
     ["Writing", written?.typing],
@@ -50,6 +55,22 @@ export default function ProgressPage() {
           Take the level test again
         </Link>
       </section>
+
+      <SmallStep />
+
+      {weekly && (weekly.open || weekly.last) ? (
+        <section className="hm-panel">
+          <h2>Your weekly check</h2>
+          <p className="hm-soft">
+            {weekly.last ? `Last time you had ${weekly.last.right} of ${weekly.last.total} right.` : "Ten easy minutes show what you remember."}
+          </p>
+          {weekly.open ? (
+            <Link to="/weekly" className="hm-go mt-4">
+              Start this week's check
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="hm-panel">
         <h2>Your lessons</h2>

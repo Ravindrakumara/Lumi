@@ -55,8 +55,8 @@ export const lessonsApi = {
   vocabulary: (): Promise<VocabularyWord[]> => client.get("/vocabulary").then((r) => r.data.vocabulary),
 
   /** One word, said clearly and then slowly. */
-  wordSound: (word: string, accent: "uk" | "us"): Promise<Blob> =>
+  wordSound: (word: string): Promise<Blob> =>
     client
-      .get(`/vocabulary/${encodeURIComponent(word)}/sound`, { params: { accent }, responseType: "blob" })
+      .get(`/vocabulary/${encodeURIComponent(word)}/sound`, { responseType: "blob" })
       .then((r) => r.data),
 };

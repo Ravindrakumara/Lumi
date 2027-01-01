@@ -69,8 +69,7 @@
 .hm-go:disabled { opacity: 0.6; }
 .hm-line { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 summary.hm-line { display: list-item; line-height: 44px; }
-.hm-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hm-week { margin-top: 16px; }
+.hm-week:not(:first-child) { margin-top: 16px; }
 .hm-week p { font-weight: 700; }
 .hm-week ol { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 10px; text-align: center; font-size: 13px; }
 .hm-week i {
@@ -80,12 +79,11 @@ summary.hm-line { display: list-item; line-height: 44px; }
 .hm-week .done i { background: #ffd257; border-color: #ffd257; color: #14303a; }
 .hm-week .today { font-weight: 700; }
 .hm-week .today:not(.done) i { border-color: currentColor; }
-.hm-tile { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--hm-tint); text-align: left; }
-.hm-tile:hover, a.hm-item:hover, button.hm-item:hover { box-shadow: inset 0 0 0 2px var(--hm-go); }
-.hm-tile b { font: 800 21px/1 var(--font-display); }
+a.hm-item:hover, button.hm-item:hover { box-shadow: inset 0 0 0 2px var(--hm-go); }
 .hm-bar { display: block; height: 10px; border-radius: 9px; background: var(--hm-line); overflow: hidden; }
 .hm-bar i { display: block; height: 100%; border-radius: 9px; background: var(--hm-go); transition: width 0.6s; }
 .hm-skill { display: grid; grid-template-columns: 84px minmax(0, 1fr) 82px; gap: 12px; align-items: center; margin-top: 14px; }
+a.hm-skill:hover { text-decoration: underline; }
 .hm-skill .hm-bar { height: 14px; }
 .hm-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .hm-facts div { display: flex; flex-direction: column-reverse; padding: 12px 14px; border-radius: 18px; background: var(--hm-tint); }
@@ -99,6 +97,38 @@ summary.hm-line { display: list-item; line-height: 44px; }
 .hm-star { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--hm-line); color: var(--hm-soft); }
 .hm-won { background: var(--hm-pop); border-color: var(--hm-pop); color: #2c2140; }
 
+/* Today: three steps, one Start button, and a clear end. */
+.hm-steps { display: grid; gap: 8px; margin: 14px 0 16px; }
+.hm-steps button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 8px 16px 8px 10px; border-radius: 18px; background: var(--hm-tint); text-align: left; line-height: 1.3; }
+.hm-steps button:hover { box-shadow: inset 0 0 0 2px var(--hm-go); }
+.hm-steps i { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--hm-go); font: 800 20px/1 var(--font-display); }
+.hm-steps .done { background: #ffd257; border-color: #ffd257; color: #14303a; }
+.hm-steps span { flex: 1; min-width: 0; color: var(--hm-soft); }
+.hm-steps b { display: block; color: var(--hm-ink); font: 800 19px/1.15 var(--font-display); }
+.hm-steps em { flex: none; max-width: 34%; font-size: 14px; font-style: normal; font-weight: 700; text-align: right; }
+.hm-day { display: flex; flex-direction: column; }
+.hm-start { width: 100%; min-height: 60px; font: 800 23px/1 var(--font-display); }
+.hm-finished { position: relative; overflow: hidden; }
+.hm-finished > ul { margin-top: 12px; display: grid; gap: 6px; font-size: 18px; }
+.hm-finished > ul li { display: flex; gap: 10px; }
+.hm-finished > ul li::before { content: "✓"; font-weight: 700; }
+.hm-star-fall { position: absolute; top: -14px; width: 10px; height: 10px; border-radius: 3px; background: #ffd257; opacity: 0; animation: hm-fall 2.6s ease-in; }
+.hm-star-fall:nth-child(3n) { background: #ee6a45; }
+.hm-star-fall:nth-child(3n + 1) { background: #2f9c8f; }
+@keyframes hm-fall { 10% { opacity: 1; } to { opacity: 0; transform: translateY(380px) rotate(420deg); } }
+.hm-guide { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; padding: 5px 6px 5px 16px; border-radius: 18px; background: var(--hm-tint); color: var(--hm-ink); font-size: 15px; line-height: 1.2; text-align: left; }
+.hm-talk .hm-guide { flex: none; margin-bottom: 8px; }
+.hm-guide b, .hm-guide span { display: block; }
+.hm-guide button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.hm-guide.hm-guide-done { background: #ffd257; color: #2c2140; }
+.hm-guide-done button { background: #2c2140; color: #fff; text-decoration: none; }
+/* On a page it shares the top row with Close. */
+.hm .hm-main > .hm-guide { position: sticky; top: 0; z-index: 3; flex: none; width: min(100% - 130px, 900px); max-width: none; margin: 0 auto 0 max(0px, (100% - 1040px) / 2); padding: 5px 6px 5px 16px; border-radius: 18px; background: var(--hm-tint); box-shadow: 0 4px 18px #050b2244; }
+.hm .hm-main > .hm-guide-done { background: #ffd257; }
+.hm .hm-main > .hm-guide + .hm-close { margin-top: -62px; }
+.hm.hm-lane .hm-main > .hm-guide { position: absolute; top: 18px; left: 18px; width: min(30%, 420px); margin: 0; flex-wrap: wrap; }
+.hm.hm-lane .hm-main > .hm-guide + .hm-close { margin-top: 0; }
+
 /* Lumi's ball floats over every page; the talk opens above it. */
 .hm-ball, .hm-speak { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5b8bd8, #0b1c4a 60%, #050b22); box-shadow: 0 8px 26px #050b2277; transition: transform 0.2s; }
 .hm-ball { position: fixed; z-index: 6; right: 26px; bottom: 22px; width: 96px; height: 96px; }
@@ -107,6 +137,21 @@ summary.hm-line { display: list-item; line-height: 44px; }
 .hm-ball:hover, .hm-speak:hover:enabled { transform: scale(1.05); }
 .hm-ball .lt-ball, .hm-speak .lt-ball { position: absolute; left: -27%; top: -27%; width: 154%; height: 154%; max-width: none; }
 .hm-ball b { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 3px 14px; border-radius: 99px; background: var(--hm-pop); color: #2c2140; font-size: 15px; line-height: 1.4; }
+/* All six levels on one line, under the greeting. */
+.hm-levels { display: block; width: min(100%, 360px); margin-top: 6px; filter: drop-shadow(0 1px 5px #0a1430aa); }
+.hm-levels polyline { fill: none; stroke: #ffffffb0; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.hm-levels .hm-walked { stroke: #ffd257; stroke-width: 6; }
+.hm-levels circle { fill: #fff; stroke: #17322d; stroke-width: 2.500; }
+.hm-levels .hm-past circle, .hm-levels .hm-now circle { fill: #ffd257; }
+.hm-levels .hm-small { stroke-width: 1.5; }
+.hm-levels .hm-small-done { fill: #ffd257; }
+.hm-levels text { fill: #fff; font: 700 17px "Baloo 2", sans-serif; text-anchor: middle; paint-order: stroke; stroke: #10182ecc; stroke-width: 4px; stroke-linejoin: round; }
+.hm-levels .hm-now text { fill: #ffd257; font-size: 21px; font-weight: 800; }
+/* The happy words while flowers fall in the picture. */
+.hm-cheer { position: fixed; z-index: 6; left: 132px; bottom: 28px; width: min(44vw, 420px); pointer-events: none; }
+.hm-cheer p { padding: 14px 24px; border-radius: 22px; background: #fff; color: #1a2240; font-size: 17px; line-height: 1.35; box-shadow: 0 10px 30px #0a143055; animation: hm-cheer .5s ease-out; }
+.hm-cheer b { display: block; font: 800 1.6rem/1.15 "Baloo 2", sans-serif; }
+@keyframes hm-cheer { from { opacity: 0; translate: 0 16px; } }
 .hm-ask, .hm-talk { position: fixed; z-index: 5; background: var(--hm-sheet); }
 .hm-ask { right: 138px; bottom: 44px; max-width: 280px; padding: 14px 18px; border-radius: 26px 26px 6px; font-size: 17px; line-height: 1.35; text-align: left; box-shadow: 0 10px 30px #0a143044; }
 .hm-talk { right: 24px; bottom: 138px; width: min(480px, calc(100vw - 48px)); height: min(640px, calc(100dvh - 160px)); display: flex; flex-direction: column; padding: 16px 20px; border-radius: 26px; box-shadow: 0 18px 60px #050b2288; }
@@ -119,6 +164,7 @@ summary.hm-line { display: list-item; line-height: 44px; }
   .hm-scene { bottom: auto; height: 56dvh; }
   .hm-scene .glow-name { margin: 0; }
   .hm-hello { left: 18px; right: 18px; top: 16px; max-width: none; }
+  .hm-cheer { left: 12px; right: 12px; top: 12px; bottom: auto; width: auto; text-align: center; }
   .hm-main, .hm-wide .hm-main { position: relative; left: auto; width: auto; margin-top: 43dvh; padding: 0 14px calc(190px + env(safe-area-inset-bottom, 0px)); overflow: visible; }
   .hm-wide .hm-main { margin-top: 0; padding: 12px 10px calc(190px + env(safe-area-inset-bottom, 0px)); }
   .hm-wide .hm-main > * { padding: 18px 14px; }
@@ -127,6 +173,11 @@ summary.hm-line { display: list-item; line-height: 44px; }
   .hm-wide:not(.hm-strip) .hm-scene { visibility: hidden; }
   .hm-wide .hm-main > .hm-banner { min-height: 330px; padding: 18px; background: linear-gradient(0deg, var(--hm-sheet) 24%, transparent 58%); color: var(--hm-ink); }
   .hm-panel { padding: 18px; }
+  /* Above the steps, where Lumi's ball never covers it. */
+  .hm-day > .hm-go { order: 1; margin-top: 12px; }
+  .hm-day > .hm-steps { order: 2; margin-bottom: 0; }
+  .hm .hm-main > .hm-guide { top: 10px; }
+  .hm.hm-lane .hm-main > .hm-guide { top: 10px; left: 10px; width: calc(100% - 136px); flex-wrap: nowrap; }
   .hm-menu { top: auto; right: 0; width: auto; flex-direction: row; gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--hm-rail); z-index: 4; box-shadow: 0 -1px 0 #ffffff1f; }
   .hm-menu a { flex: 1; min-height: 54px; font-size: 13px; }
   .hm-menu a:last-child { margin: 0; }
@@ -135,7 +186,7 @@ summary.hm-line { display: list-item; line-height: 44px; }
   .hm-ask { right: 100px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 118px); padding: 10px 14px; font-size: 16px; }
   .hm-talk { left: 10px; right: 10px; width: auto; bottom: calc(176px + env(safe-area-inset-bottom, 0px)); height: calc(100dvh - 190px - env(safe-area-inset-bottom, 0px)); padding: 12px 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .hm *, .hm { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hm *, .hm { transition: none !important; } .hm-cheer p { animation: none; } .hm-star-fall { display: none; } }
 
 /* Log in and sign up: the same picture and colours, without loading 3D. */
 .au { position: fixed; inset: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) min(47vw, 520px); color: var(--hm-ink); font-size: 16px; line-height: 1.5; }
@@ -155,3 +206,16 @@ summary.hm-line { display: list-item; line-height: 44px; }
   .au-words { padding: 20px 20px 0; min-height: 30dvh; }
   .au-card { margin: 0 14px 24px; padding: 22px 18px; }
 }
+
+/* The app tour: the page goes dark, and one thing at a time stays bright. */
+.hm-tour { position: fixed; inset: 0; z-index: 30; }
+.hm-tour-light { position: fixed; border-radius: 26px; box-shadow: 0 0 0 200vmax #050b22b8, 0 0 0 4px #ffd257, 0 0 34px 8px #ffd257aa; transition: all 0.35s ease; }
+.hm-tour-card { position: fixed; width: min(360px, calc(100vw - 32px)); padding: 22px 24px 16px; border-radius: 26px; background: var(--hm-sheet); color: var(--hm-ink); box-shadow: 0 14px 44px #050b2288; transition: left 0.35s ease, top 0.35s ease; }
+.hm-tour-card h2 { font-size: 26px; font-weight: 800; line-height: 1.15; }
+.hm-tour-card p { margin-top: 6px; font-size: 18px; line-height: 1.4; }
+.hm-tour-dots { display: flex; gap: 7px; margin-top: 14px; }
+.hm-tour-dots i { width: 10px; height: 10px; border-radius: 9px; background: var(--hm-line); transition: width 0.3s; }
+.hm-tour-dots .now { width: 28px; background: var(--hm-pop); }
+.hm-tour-buttons { display: flex; align-items: center; gap: 20px; margin-top: 10px; }
+.hm-tour-buttons .hm-go { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .hm-tour-light, .hm-tour-card { transition: none; } }

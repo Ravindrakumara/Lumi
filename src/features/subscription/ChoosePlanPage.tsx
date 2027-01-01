@@ -83,16 +83,13 @@ export default function ChoosePlanPage() {
           </p>
         </div>
 
-        {/* Only once a plan exists - on first sign-up there is nowhere to go back to. */}
-        {subscription?.plan_selected ? (
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            className="text-sm font-semibold text-slate-600 hover:underline dark:text-ink-400"
-          >
-            ← Back to Lumi
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="text-sm font-semibold text-slate-600 hover:underline dark:text-ink-400"
+        >
+          ← Back to Lumi
+        </button>
 
         <div className="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
           {(tiers || []).map((tier) => (
@@ -100,7 +97,7 @@ export default function ChoosePlanPage() {
               key={tier.id}
               tier={tier}
               free={tiers!.find((t) => t.id === "free") ?? tier}
-              current={Boolean(subscription?.plan_selected) && subscription?.tier.id === tier.id}
+              current={subscription?.tier.id === tier.id}
               requested={subscription?.requested_tier_id === tier.id}
               loading={pendingTier === tier.id && selectMutation.isPending}
               onChoose={() => handleChoose(tier.id)}

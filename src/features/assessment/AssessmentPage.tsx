@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { assessmentApi } from "../../api/assessmentApi";
+import { levelTestApi } from "../../api/levelTestApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Input from "../../components/atoms/Input";
@@ -39,7 +40,7 @@ const READ = 1;
 const TYPE = 2;
 const TOP = 3;
 
-const WALKING = ["", "Well done! Let us walk to Read.", "Well done! Let us walk to Type.", "Well done! Let us walk to the top."];
+const WALKING = ["", "Well done! Let us walk to Read.", "Well done! Let us walk to Write.", "Well done! Let us walk to the top."];
 
 const FADE_MS = 420;
 
@@ -141,6 +142,17 @@ export default function AssessmentPage() {
   // Someone who already has a level need not redo speaking to reach the other parts.
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const saveProfile = useSaveProfile();
+  // A part that the learner left goes on where it was, because its clock does.
+  const { data: leftAt } = useQuery({
+    queryKey: ["level-test", "left-at"],
+    queryFn: async () => {
+      const [reading, typing] = await Promise.all([levelTestApi.clock("reading"), levelTestApi.clock("typing")]);
+      return typing.open ? TYPE : reading.open ? READ : TALK;
+    },
+    enabled: Boolean(profile?.cefr_level),
+    staleTime: Infinity, // only what was open when the page opened
+    gcTime: 0,
+  });
 
   const { isLoading, isError: startFailed, error: startError } = useQuery({
     queryKey: ["assessment-start"],
@@ -266,6 +278,7 @@ export default function AssessmentPage() {
   function chooseWalker(choice: Walker) {
     setWalker(choice);
     if (choice !== profile?.walker) saveProfile.mutate({ walker: choice }); // the same walker goes on along the road
+    if (leftAt) return setStop(leftAt);
     if (lastLumi && !mutedRef.current) void playback.speak(lastLumi);
   }
 
@@ -390,7 +403,7 @@ export default function AssessmentPage() {
           ) : null}
           {profile?.cefr_level && !result ? (
             <button type="button" className="lt-link" onClick={skipToReading}>
-              Go to Reading and Typing →
+              Go to Reading and Writing →
             </button>
           ) : null}
         </div>
@@ -411,10 +424,11 @@ export default function AssessmentPage() {
 
   function renderTop() {
     const overall = profile?.cefr_level ?? result?.cefr_level;
+    const spoke = result?.fluency_hesitation.score != null;
     const rows = [
-      ["Speaking and listening", result?.cefr_level],
+      [spoke ? "Speaking and listening" : "Your typed talk", result?.cefr_level],
       ["Reading", levels.reading],
-      ["Typing", levels.typing],
+      ["Writing", levels.typing],
     ].filter(([, level]) => level);
     return (
       <>
@@ -437,7 +451,7 @@ export default function AssessmentPage() {
                 return (
                   <p key={key} className="lt-score">
                     <span>{label}</span>
-                    <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not assessed"}</b>
+                    <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not tested"}</b>
                   </p>
                 );
               })}
@@ -474,7 +488,7 @@ export default function AssessmentPage() {
       id: "walker",
       content: profile?.walker ? (
         <>
-          <Words text="Hi, I am Lumi. Are you ready to walk with me?" />
+          <Words text={leftAt ? "Welcome back. Your test is still open. Let us finish it." : "Hi, I am Lumi. Are you ready to walk with me?"} />
           <button type="button" className="lt-main" onClick={() => chooseWalker(profile.walker!)}>
             I am ready
           </button>

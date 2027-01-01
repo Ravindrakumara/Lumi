@@ -1,0 +1,40 @@
+/* Daily listening, reading and writing, the review and the weekly check. */
+.dy { display: grid; gap: 20px; font-size: 18px; }
+.dy h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 800; line-height: 1.1; }
+.dy h2 { font-size: 25px; font-weight: 800; line-height: 1.15; }
+.dy > * { max-width: 720px; }
+.dy-path { display: flex; gap: 10px; }
+.dy-path li { flex: 1; }
+.dy-path button { width: 100%; min-height: 52px; padding: 0 8px; border-radius: 16px; background: var(--hm-tint); font: 700 18px/1.1 var(--font-display); }
+.dy-path button[aria-current] { box-shadow: inset 0 0 0 3px var(--hm-go); }
+.dy-path .done { background: #ffd257; color: #14303a; }
+.dy-hear button { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 30px 12px 14px; border-radius: 99px; background: var(--hm-go); color: var(--hm-on); font: 700 21px/1.1 var(--font-display); }
+.dy-hear button:hover { filter: brightness(1.08); }
+.dy-hear svg { width: 52px; height: 52px; padding: 13px; border-radius: 50%; background: color-mix(in srgb, currentColor 20%, transparent); }
+.dy-text { padding: 20px 24px; border-radius: 22px; background: var(--hm-tint); font-size: 20px; line-height: 1.65; }
+.dy-ask { display: grid; gap: 12px; }
+.dy-question { font: 700 21px/1.3 var(--font-display); }
+.dy-choices { display: grid; gap: 9px; }
+.dy-choices button { min-height: 54px; padding: 10px 20px; border-radius: 16px; background: var(--hm-panel); box-shadow: inset 0 0 0 2px var(--hm-line); font-size: 18px; line-height: 1.3; text-align: left; }
+.dy-choices button:hover:enabled, .dy-choices button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--hm-go); }
+.dy-choices .right { background: #cdf0d6; color: #0e3a1e; box-shadow: inset 0 0 0 3px #1c7a3e; }
+.dy-choices .wrong { background: #ffe3d6; color: #5a1f0a; box-shadow: inset 0 0 0 3px #c4562a; }
+.dy-input { width: 100%; min-height: 56px; padding: 8px 18px; border: 2px solid var(--hm-line); border-radius: 16px; background: var(--hm-panel); color: var(--hm-ink); font-size: 19px; line-height: 1.5; }
+.dy-input:focus { outline: none; border-color: var(--hm-go); }
+textarea.dy-input { min-height: 190px; padding: 14px 18px; resize: vertical; }
+.dy-marked { padding: 14px 20px; border-radius: 18px; }
+.dy-marked.right { background: #cdf0d6; color: #0e3a1e; }
+.dy-marked.wrong { background: #ffe9c2; color: #4a2a05; }
+.dy-marked b { font: 800 20px/1.25 var(--font-display); }
+.dy-problem { padding: 12px 18px; border-radius: 14px; background: #a81f2f; color: #fff; }
+.dy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.dy-count { font-size: 16px; color: var(--hm-soft); }
+.dy-score { font: 800 clamp(64px, 11vw, 116px)/1 var(--font-display); }
+.dy-score small { font-size: 0.42em; }
+/* One mark for each question: gold when it was right. */
+.dy-marks { display: flex; flex-wrap: wrap; gap: 8px; }
+.dy-marks i { width: 30px; height: 12px; border-radius: 9px; background: var(--hm-line); }
+.dy-marks .now { background: var(--hm-go); }
+.dy-marks .done { background: #ffd257; }
+/* On a phone the last button must not lie under the Talk ball. */
+@media (max-width: 860px) { .dy { padding: 26px 0 96px; } .dy-text { padding: 16px 18px; } }

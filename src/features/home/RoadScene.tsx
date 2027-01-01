@@ -18,6 +18,11 @@ export interface Lanterns {
   road: number;
 }
 
+/** A success that the picture celebrates once the learner stands still. */
+export interface Cheer {
+  key: string;
+}
+
 interface RoadSceneProps {
   /** 0 = A1 ... 5 = C2. */
   level: number;
@@ -38,6 +43,15 @@ interface RoadSceneProps {
   covered: boolean;
   /** Live 0-1 loudness of the learner's voice. */
   voiceRef: RefObject<number>;
+  /** False where the page itself shows all levels. */
+  signs?: boolean;
+  /** The level where the learner was last seen, when they have reached a higher one since. */
+  from?: number;
+  /** Runs when the walk to a higher level starts, and when it ends. */
+  onClimb?: (arrived: boolean) => void;
+  cheer?: Cheer | null;
+  /** Runs when the flowers start to fall. */
+  onCheer?: () => void;
 }
 
 /** The road behind the learner's home. It is only a picture: without 3D, the
@@ -54,16 +68,25 @@ export default function RoadScene({
   lanterns,
   covered,
   voiceRef,
+  signs = true,
+  from,
+  onClimb,
+  cheer = null,
+  onCheer,
 }: RoadSceneProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [road, setRoad] = useState<Road | null>(null);
   // The 3D world is big, so it is only loaded once there is room to see it.
   const [wanted, setWanted] = useState(!covered);
   if (!covered && !wanted) setWanted(true);
+  const [no3D, setNo3D] = useState(false);
   const start = useRef({ level, part, time });
   const stood = useRef({ level, part, time });
+  const tell = useRef({ onClimb, onCheer });
   useEffect(() => {
-    if (!road) start.current = stood.current = { level, part, time };
+    // Begin at the old level, so the learner walks up to the new one.
+    if (!road) start.current = stood.current = from !== undefined && from < level ? { level: from, part: 0.8, time } : { level, part, time };
+    tell.current = { onClimb, onCheer };
   });
 
   useEffect(() => {
@@ -84,7 +107,7 @@ export default function RoadScene({
         made.mark(start.current.level, start.current.part);
         setRoad(made);
       })
-      .catch(() => undefined);
+      .catch(() => !closed && setNo3D(true));
     return () => {
       closed = true;
       made?.dispose();
@@ -100,6 +123,7 @@ export default function RoadScene({
   useEffect(() => road?.talk(talking), [road, talking]);
   useEffect(() => road?.look(wholeRoad), [road, wholeRoad]);
   useEffect(() => road?.strip(strip), [road, strip]);
+  useEffect(() => road?.signs(signs), [road, signs]);
   useEffect(() => road?.pause(covered), [road, covered]);
 
   const roadNumber = lanterns?.road;
@@ -129,11 +153,23 @@ export default function RoadScene({
     if (morning) road?.cheer(BANDS[latest.current.level], true);
   }, [road, morning]);
 
-  // A finished lesson moves the learner forward, once they can see it.
+  // A finished lesson or a new level moves the learner forward, once they can see it.
+  const hidden = covered || strip || withLanterns;
   useEffect(() => {
-    if (!road || covered || withLanterns) return;
+    if (!road || hidden) return;
     const before = stood.current;
     if (before.level === level && before.part === part) return;
+    if (level > before.level)
+      return road.whenFree(() => {
+        stood.current = { level, part, time };
+        tell.current.onClimb?.(false);
+        const arrive = () => {
+          road.mark(level, part);
+          road.cheer(BANDS[level], true);
+          tell.current.onClimb?.(true);
+        };
+        road.goTo(level, arrive, part);
+      });
     stood.current = { level, part, time };
     road.mark(level, part);
     if (before.level !== level) road.begin(level, part);
@@ -141,7 +177,18 @@ export default function RoadScene({
       road.cheer(BANDS[level], true);
       road.walkOn((part - before.part) * GAP);
     }
-  }, [road, covered, withLanterns, level, part, time]);
+  }, [road, hidden, level, part, time]);
+
+  const cheerKey = cheer?.key;
+  useEffect(() => {
+    if (!cheerKey || hidden) return;
+    // Without the 3D picture the learner still gets the kind words.
+    if (no3D) return tell.current.onCheer?.();
+    return road?.whenFree(() => {
+      road.cheer(BANDS[latest.current.level], true);
+      tell.current.onCheer?.();
+    });
+  }, [road, no3D, hidden, cheerKey]);
 
   return <div ref={boxRef} className="hm-scene" aria-hidden="true" />;
 }

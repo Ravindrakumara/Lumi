@@ -46,7 +46,7 @@ export default function ChatSessionList() {
     onSuccess: ({ id, messages }) =>
       openSession(
         id,
-        messages.map((m) => ({ role: m.role, text: m.content }))
+        messages.map((m) => ({ role: m.role, text: m.content, correction: m.correction }))
       ),
   });
 

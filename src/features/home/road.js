@@ -123,16 +123,18 @@ export function createWorld(box,{level=()=>0}={}){
     g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(p.map((_,i)=>i%3===1?1:0),3));g.setAttribute("tip",new THREE.Float32BufferAttribute(c.filter((_,i)=>i%3===0),1));g.setIndex(ix);return g})();
   const farBlade=(()=>{const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute([-.6,0,0,.6,0,0,0,1,.3],3));
     g.setAttribute("normal",new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0],3));g.setAttribute("tip",new THREE.Float32BufferAttribute([0,0,1],1));g.setIndex([0,1,2]);return g})();
-  const sway=(m,key,extra="")=>{m.customProgramCacheKey=()=>key;m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
-    s.vertexShader="uniform float uT;attribute float tip;varying float vTip;\n"+s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+  const sway=(m,key,push,extra="")=>{m.customProgramCacheKey=()=>key;m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+    s.vertexShader="uniform float uT;attribute float tip;varying float vTip,vWave;\n"+s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       vTip=tip;vec3 at=vec3(instanceMatrix[3]);float gust=sin(uT*1.4+at.x*.35+at.z*.22)+.5*sin(uT*3.1+at.x*1.3);
-      transformed.z+=gust*.16*tip*tip;`);
-    s.fragmentShader="varying float vTip;\n"+s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n"+extra)};return m};
-  const grassMat=sway(new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),"grass","diffuseColor.rgb*=.35+1.0*vTip;");
+      transformed.z+=gust*.16*tip*tip;
+      float run=at.x*.86+at.z*.5+sin(at.z*.21+at.x*.07)*1.6-uT*4.2;vWave=pow(.5+.5*sin(run*.34),5.);
+      vec3 blow=vec3(.86,-.34,.5)*mat3(instanceMatrix);transformed+=blow/max(dot(blow,blow),1e-6)*length(blow)*PUSH*vWave*tip*tip;`.replace("PUSH",push));
+    s.fragmentShader="varying float vTip,vWave;\n"+s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n"+extra)};return m};
+  const grassMat=sway(new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),"grass",".62","diffuseColor.rgb*=(.35+1.0*vTip)*(1.+.55*vWave*vTip);");
   const flower=(()=>{const p=[],t=[],n=[],ix=[];const add=(a,b,c)=>{const o=p.length/3;[a,b,c].forEach(v=>{p.push(...v);n.push(0,1,0);t.push(1)});ix.push(o,o+1,o+2)};
     for(let k=0;k<6;k++){const a=k*Math.PI/3,r=.5,q=(d,e,y)=>[Math.cos(a+d)*e,1+y,Math.sin(a+d)*e];add([0,1,0],q(-.36,r*.72,.1),q(0,r,.16));add([0,1,0],q(0,r,.16),q(.36,r*.72,.1))}
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));g.setAttribute("tip",new THREE.Float32BufferAttribute(t,1));g.setIndex(ix);return g})();
-  const flowerMat=sway(new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),"flower");
+  const flowerMat=sway(new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),"flower","1.15","diffuseColor.rgb*=1.+.18*vWave;");
   const stone=k=>{const g=new THREE.SphereGeometry(1,20,13),p=g.attributes.position;
     for(let i=0;i<p.count;i++){const v=V().fromBufferAttribute(p,i).normalize(),q=(a,b)=>noise(a*1.7+k*9+20,b*1.7+k*5+20);
       let r=.62+.55*q(v.x+v.y,v.z-v.y)+.16*noise(v.x*5+30+k,v.y*5+v.z*4+30);r=Math.min(r,.98-.18*Math.abs(v.x*.6+v.y*.7));p.setXYZ(i,v.x*r*1.25,v.y*r*.72,v.z*r)}
@@ -167,7 +169,7 @@ export function createWorld(box,{level=()=>0}={}){
     const table=(x,z,w=1.5,d=.8)=>{box(w,.07,d,deckWood,x,.76,z);[-1,1].forEach(a=>[-1,1].forEach(b=>rod(.04,.74,matt(0x6b4a2c),x+a*(w/2-.1),.37,z+b*(d/2-.1))))};
     const bench=(x,z,w=1.4)=>{box(w,.07,.3,deckWood,x,.46,z);[-1,1].forEach(a=>box(.08,.44,.26,matt(0x6b4a2c),x+a*(w/2-.15),.22,z))};
     // a lantern; at night it lights the whole study place
-    const lamp=(x,y,z)=>{const iron=matt(0x3a3a3a);rod(.1,.035,iron,x,y+.018,z);const flame=put(new THREE.SphereGeometry(.09,16,12),glow,x,y+.13,z);flame.castShadow=false;rod(.105,.05,iron,x,y+.25,z,0,0,.04);for(const a of[0,1,2,3])rod(.008,.22,iron,x+Math.cos(a*1.571+.7)*.092,y+.13,z+Math.sin(a*1.571+.7)*.092);const ring=put(new THREE.TorusGeometry(.05,.008,6,18),iron,x,y+.32,z);ring.castShadow=false;g.userData.lamp=new THREE.Vector3(x,y+.13,z)};
+    const lamp=(x,y,z)=>{const first=g.children.length;const iron=matt(0x3a3a3a);rod(.1,.035,iron,x,y+.018,z);const flame=put(new THREE.SphereGeometry(.09,16,12),glow,x,y+.13,z);flame.castShadow=false;rod(.105,.05,iron,x,y+.25,z,0,0,.04);for(const a of[0,1,2,3])rod(.008,.22,iron,x+Math.cos(a*1.571+.7)*.092,y+.13,z+Math.sin(a*1.571+.7)*.092);const ring=put(new THREE.TorusGeometry(.05,.008,6,18),iron,x,y+.32,z);ring.castShadow=false;g.userData.lamp=new THREE.Vector3(x,y+.13,z);g.userData.evening=g.children.slice(first)};
     const deck=(w,d)=>{box(w,1.4,d,deckWood,0,-.7,0)};
     return{g,put,box,rod,open,pile,table,bench,lamp,deck}};
   const STUDY=[
@@ -217,6 +219,10 @@ export function createWorld(box,{level=()=>0}={}){
       if(Math.abs(x-trail(z))<2.1||yard(x,z,3))continue;const w=.075+rnd(k+4)*.05;f.push({x,y:heightAt(x,z)+.12+rnd(k+6)*.12,z,r:rnd(k)*6,rx:.25,w,h:w*1.2,c:petals[n%5]})}
     for(let k=0;k<(i===LAST?60:130);k++){const a=rnd(k+500)*6.283,d=(i===LAST?2.6:2.4)+rnd(k+600)**1.4*(i===LAST?4:32),x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d,w=(.08+rnd(k+650)**8)*(i===LAST?.7:1);
       if(yard(x,z,i===LAST?1:3.4)||i<LAST&&Math.abs(x-trail(z))<1.8+w||(z>c.z+2&&d<13&&w>.14))continue;if(w>.22)solid.push([x,z,w*1.05+.22]);r[k%3].push({x,y:heightAt(x,z)+w*.12,z,r:rnd(k+2)*6,w,h:w*(.8+rnd(k+1)*.5)})}
+    if(i<LAST)for(let k=0;k<420;k++){const a=rnd(k+4100)*6.283,d=1.75+rnd(k+4200)**1.5*3.1,x=study[i].position.x+Math.cos(a)*d,z=study[i].position.z+Math.sin(a)*d;
+      if(Math.abs(x-trail(z))<1.5)continue;const w=.07+rnd(k+4300)*.06;f.push({x,y:heightAt(x,z)+.1+rnd(k+4400)*.16,z,r:rnd(k+4500)*6,rx:.3,w,h:w*1.2,c:[...petals,lin(0xff7f9f),lin(0xff9a5a)][(n=>n%7)(Math.floor(rnd(k+4600)*7))]})}
+    if(i<LAST)for(let k=0;k<620;k++){const z=c.z+9-rnd(k+5100)*36,side=k%2?1:-1,x=trail(z)+side*(1.85+rnd(k+5200)**1.8*3.4);if(yard(x,z,2.9)||rnd(Math.floor(z*.9)+side*7+5300)>.72)continue;
+      const w=.07+rnd(k+5400)*.055;f.push({x,y:heightAt(x,z)+.1+rnd(k+5500)*.14,z,r:rnd(k+5600)*6,rx:.3,w,h:w*1.2,c:[...petals,lin(0xff7f9f),lin(0xff9a5a)][Math.floor(rnd(k+5700)*7)]})}
     patches=[];if(g.length)plantPatches(g,c);if(f.length)plant(flower,flowerMat,f);r.forEach((q,k)=>plant(stones[k],stoneMat,q,true));
     if(i<LAST){const z=c.z-2.2;sign(lane===LAST?STOPS[LAST][1]:STOPS[i][1],trail(z)-2.4,z,.25);solid.push([trail(z)-2.4,z,.4])}
     else{const pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,3,10),new THREE.MeshStandardMaterial({color:lin(0x9a9a9a),metalness:.5,roughness:.5}));
@@ -265,7 +271,7 @@ export function createWorld(box,{level=()=>0}={}){
   const cloudAt=(d,t)=>{const y=Math.max(d.y,0),x=d.x/(y+.13),z=d.z/(y+.13),a=t*.0045,b=t*.0018;
     return sm(.47-.07*mood.st,.66-.1*mood.st,texel(x*.055+a,z*.055+b)*.6+texel(x*.16+a*1.7,z*.16+b*1.7)*.28+texel(x*.47+a*2.3,z*.47+b*2.3)*.12)};
   const fly=addBirds(scene,{lin,rnd,sm});
-  const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a22,1);scene.add(hemi);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a22,1);scene.add(hemi,new THREE.AmbientLight(0x808080,1));
   const sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;sun.shadow.normalBias=.03;
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:90});scene.add(sun,sun.target);
   // a sea of cloud below the summit
@@ -281,7 +287,8 @@ export function createWorld(box,{level=()=>0}={}){
   const allHere=()=>shown.length>0&&shown.every(k=>people[k].done);
   const loaded=who=>{people[who].done=true;ready++;wake();if(allHere()&&whenReady){const f=whenReady;whenReady=null;f()}};
   const tex=n=>{const t=new THREE.TextureLoader().load(FILES+n);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t},skins=pre=>({body:tex(pre+"body.jpg"),head:tex(pre+"head.jpg"),hair:pre.startsWith("child")?null:tex(pre+"hair.png")});
-  const bring=(who,model,walkFile,skin,tall)=>{const fail=()=>loaded(who);new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
+  const bring=(who,model,walkFile,skin,tall)=>{const fail=e=>{console.error("The walker could not be shown:",who,e);loaded(who)};new FBXLoader().load(FILES+model,man=>{if(ending.signal.aborted)return;const me=people[who];let mixer,standAt=0;
+    const own=[];man.traverse(o=>{if(o.isLight)own.push(o)});own.forEach(o=>o.parent.remove(o)); // only some models bring a light, and the world must look the same for everybody
     man.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;o.geometry.morphAttributes={};o.updateMorphTargets();
       const dress=m=>{const n=(m.name||"").toLowerCase(),hair=n.includes("opacity");
         return new THREE.MeshStandardMaterial({map:hair?skin.hair:n.includes("head")?skin.head:skin.body,skinning:!!o.isSkinnedMesh,roughness:.82,transparent:hair,alphaTest:hair?.35:0,side:hair?THREE.DoubleSide:THREE.FrontSide})};
@@ -303,7 +310,10 @@ export function createWorld(box,{level=()=>0}={}){
       for(const h of "RL"){const limb=n=>bone(new RegExp("\\b"+h+"[_ ]?"+n+"$|_"+h+"[_ ]?"+n+"$","i"));for(const n of ["Clavicle","Hand","Thigh","Calf","Foot"])parts[h+n]=limb(n);
         for(let a=1;a<5;a++)for(const b of ["","1","2"])parts[h+a+b]=limb("Finger"+a+b)}
       if(parts.LThigh&&parts.LCalf&&parts.LFoot){const hip=where(parts.LThigh),knee=where(parts.LCalf),foot=where(parts.LFoot);me.legs={hip:hip.y,thigh:hip.distanceTo(knee),knee:knee.distanceTo(foot)+foot.y}}
-      const spotIn=new THREE.Group();spotIn.add(rig);hiker.add(spotIn);if(who==="child-girl")me.dress=addGown(spotIn,parts);Object.assign(me,{mixer,standAt,parts,group:spotIn});loaded(who)},undefined,fail)},undefined,fail)};
+      const spotIn=new THREE.Group();spotIn.add(rig);hiker.add(spotIn);if(who==="child-girl")me.dress=addGown(spotIn,parts);
+      let roll=null;if(head&&!/^(boy|girl)$/.test(who)){roll=[];const back=new THREE.Matrix4();for(let i=0;i<32;i++){mixer.setTime(i/32*clip.duration);spotIn.updateMatrixWorld(true);const h=head.getWorldPosition(V()).applyMatrix4(back.copy(spotIn.matrixWorld).invert());roll.push(Math.atan2(h.x,h.y)*.85)}mixer.setTime(standAt)}
+      const upright=on=>{let a=0;if(on&&roll){const u=mixer.time/clip.duration%1*32,i=Math.floor(u);a=roll[i%32]+(roll[(i+1)%32]-roll[i%32])*(u-i)}spotIn.rotation.z=a};
+      Object.assign(me,{mixer,standAt,parts,upright,group:spotIn});loaded(who)},undefined,fail)},undefined,fail)};
   /** Only the walkers that are needed are loaded. */
   const pickWalker=(who,stage)=>{const name=k=>stage==="young"?k:stage+"-"+k;chosen=who?name(who):null;shown=who?[chosen]:[name("boy"),name("girl")];
     for(const k of shown)if(!people[k].asked){people[k].asked=true;bring(k,k+".fbx",(k.endsWith("boy")?"boy":"girl")+"-walk.fbx",skins(k+"-"),people[k].tall)}
@@ -389,7 +399,18 @@ export function createWorld(box,{level=()=>0}={}){
   {const spots=[];for(let k=0;k<9000&&spots.length<620;k++){const x=(rnd(k+1000)-.5)*300,z=40-rnd(k+22000)*350,a=Math.abs(x-trail(z)),y=heightAt(x,z);
       const wood=z<-30&&z>-150?.62:z<=-150&&z>-262?.34:.2;if(a<11+rnd(k+3)*9||y>56||fbm(x*.03+9,z*.03,2)>wood||Math.hypot(x-LAKE[0],z-LAKE[1])<44||Math.abs(heightAt(x+2,z)-y)>2)continue;
       if(STOPX.some((sx,i)=>Math.hypot(x-sx,z+i*GAP+7)<24))continue;spots.push([x,y,z,5+rnd(k+7)*6.5])}
-    const m=new THREE.InstancedMesh(tree,new THREE.MeshLambertMaterial({vertexColors:true}),spots.length),o=new THREE.Object3D();
+    // pines in the picture at every study place, on both sides of the road
+    for(let i=1;i<LAST;i++)for(let k=0,n=0;k<900&&n<(i===4?20:34);k++){const x=STOPX[i]+(rnd(k+i*977+31000)-.5)*96,z=-i*GAP-6-rnd(k+i*977+33000)*62,y=heightAt(x,z);
+      if(Math.abs(x-trail(z))<10||Math.hypot(x-STOPX[i],z+i*GAP+7)<19||Math.hypot(x-LAKE[0],z-LAKE[1])<44||Math.abs(heightAt(x+2,z)-y)>2.6||y>74)continue;
+      if(spots.some(([a,,b])=>Math.hypot(a-x,b-z)<3.2))continue;spots.push([x,y,z,5+rnd(k+i*91)*5]);n++}
+    const pine=new THREE.MeshLambertMaterial({vertexColors:true});pine.customProgramCacheKey=()=>"pine";
+    pine.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader="uniform float uT;\n"+s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      {mat3 M=mat3(instanceMatrix);vec3 at=vec3(instanceMatrix[3]);float high=length(M[1]),up=max(position.y,0.),out_=length(position.xz),own=at.x*1.7+at.z*2.3;
+      float run=at.x*.86+at.z*.5+sin(at.z*.21+at.x*.07)*1.6-uT*4.2,gust=pow(.5+.5*sin(run*.17),3.);
+      vec3 lean=vec3(.86,0.,.5)*high*up*up*(.03+.17*gust+.07*sin(uT*1.7+own)*(.5+gust));
+      transformed+=(lean*M)/vec3(dot(M[0],M[0]),dot(M[1],M[1]),dot(M[2],M[2]));
+      float beat=uT*3.4+own+floor(position.y*11.)*1.9+atan(position.z,position.x)*2.;transformed.y+=sin(beat)*out_*(.16+.4*gust);transformed.xz+=position.xz*cos(beat*.8)*(.07+.14*gust); }`)};
+    const m=new THREE.InstancedMesh(tree,pine,spots.length),o=new THREE.Object3D();
     spots.forEach(([x,y,z,s],i)=>{o.position.set(x,y-.1,z);o.rotation.y=i;o.scale.set(s*(.85+rnd(i)*.4),s,s*(.85+rnd(i)*.4));o.updateMatrix();m.setMatrixAt(i,o.matrix);const w=.8+rnd(i+50)*.5,cold=sm(38,56,y)*2.2;m.setColorAt(i,new THREE.Color(w+cold,w+cold*1.05,w+cold*1.2))});m.frustumCulled=false;scene.add(m)}
   const water=new THREE.Mesh(new THREE.CircleGeometry(46,48),new THREE.ShaderMaterial({transparent:true,uniforms:{tN:U.tN,uT:U.uT,top:domeU.top,hor:domeU.hor,sunC:domeU.sunC,dir:domeU.dir,st:domeU.st},
     vertexShader:"varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
@@ -466,21 +487,37 @@ export function createWorld(box,{level=()=>0}={}){
   const floor=(x,z)=>{const y=heightAt(x,z);if(place===LAST)return y;const g=study[place],c=Math.cos(g.rotation.y),n=Math.sin(g.rotation.y),dx=x-g.userData.at.x,dz=z-g.userData.at.z,lx=dx*c-dz*n,lz=dx*n+dz*c;return Math.abs(lx)<2.2&&Math.abs(lz)<2.05?Math.max(y,g.userData.at.y):y};
   const canSit=()=>lane===null&&chosen&&people[chosen].legs;
   const seatNow=()=>{mode="seat";sit=1;way=[];idle=0;const b=bottom();pos.set(b.x,floor(b.x,b.z),b.z);heading=study[place].rotation.y;hiker.rotation.y=heading};
+  const facing=(to,least=.2)=>sm(least,least+.6,Math.cos(to-hiker.rotation.y));
   /** One step of the way in or out. Says whether the learner is walking. */
   const errand=(dt,keys)=>{
     if(!canSit()||leg)return false;const calm=!keys&&happy()<.01;
     if(mode==="road"){idle=keys||onward?0:idle+dt;if(idle<REST||!calm||gaze>.3||talking)return false;mode="in";going=0;way=[...SEAT[place].way.map(q=>toWorld(...q)),front()]}
     if(keys||onward&&calm){if(mode==="in"&&way.length>SEAT[place].way.length){mode="road";idle=0;return false}
       if(mode!=="out"){const back=SEAT[place].way.length+1-(mode==="in"?way.length:0);mode="out";way=SEAT[place].way.slice(0,Math.max(1,back)).map(q=>toWorld(...q)).reverse()}}
-    if(mode==="seat"||mode==="out"&&sit>0){const up=mode==="out"||happy()>.01;sit=Math.max(0,Math.min(1,sit+(up?-1:1)*dt/(still?.01:.75)));const a=bottom(),b=front(),e=sm(0,1,sit);pos.set(b.x+(a.x-b.x)*e,floor(b.x,b.z),b.z+(a.z-b.z)*e);heading=study[place].rotation.y;return false}
+    if(mode==="seat"||mode==="out"&&sit>0){const up=mode==="out"||happy()>.01;if(!up&&!sit&&!still&&Math.cos(study[place].rotation.y-hiker.rotation.y)<.97){heading=study[place].rotation.y;return false}sit=Math.max(0,Math.min(1,sit+(up?-1:1)*dt/(still?.01:.75)));const a=bottom(),b=front(),e=sm(0,1,sit);pos.set(b.x+(a.x-b.x)*e,floor(b.x,b.z),b.z+(a.z-b.z)*e);heading=study[place].rotation.y;return false}
     going+=dt;const to=way[0];let dx=to.x-pos.x,dz=to.z-pos.z,d=Math.hypot(dx,dz);
     if(d<.08){way.shift();if(!way.length){if(mode==="in"){mode="seat";sit=0}else{mode="road";idle=0}}return true}
-    const go=Math.min(d,WALK*dt*speed);let x=pos.x+dx/d*go,z=pos.z+dz/d*go;
+    const go=Math.min(d,WALK*dt*speed*facing(Math.atan2(dx,dz)));let x=pos.x+dx/d*go,z=pos.z+dz/d*go;
     if(mode==="in"&&way.length>SEAT[place].way.length&&going<14)for(const [sx,sz,w] of solid){const ox=x-sx,oz=z-sz,q=Math.hypot(ox,oz);if(q<w&&q>.001&&Math.hypot(to.x-sx,to.z-sz)>w){x=sx+ox/q*w+dz/d*.02;z=sz+oz/q*w-dx/d*.02}}
     heading=Math.atan2(dx,dz);const y=floor(x,z);pos.set(x,pos.y+(y-pos.y)*Math.min(1,dt*9),z);return true};
+  // ---- the climb: stand up, walk out to the road, follow it from above, and walk the last metres to the new place
+  let climb=null,aloft=false,waiting=[],near3=true;
+  const atRest=()=>lane===null&&allHere()&&!leg&&!climb&&!onward&&happy()<.01;
+  const onRoad=(z,k)=>{const x=pos.x+(trail(z)-pos.x)*k;pos.set(x,heightAt(x,z),z)};
+  const climbOn=dt=>{const c=climb;c.t+=dt;orbit*=1-Math.min(1,dt*2);tilt*=1-Math.min(1,dt*2);
+    if(c.phase==="out"){const w=errand(dt,true);if(mode==="road"||!canSit()){c.phase="lift";c.t=0}return w}
+    heading=null;
+    if(c.phase==="lift"){ // some steps on the road, and then the camera rises
+      aloft=c.t>1.2;const end=c.to===LAST?MZ+1:STOPS[c.to][0]-c.along,z=Math.max(end+1,pos.z-PACE*dt*speed*facing(Math.PI)),go=z<pos.z||facing(Math.PI)<1;if(go)onRoad(z,Math.min(1,dt*1.5));
+      if(gaze>.97){along=c.along;arrive(c.to);c.phase="air";c.t=0;c.from=pos.z}return go}
+    const end=spot(place).z;
+    if(c.phase==="air"){const far=Math.max(0,c.from-end-6),u=c.t/Math.min(7,Math.max(1,far/11));onRoad(c.from-far*sm(0,1,u),Math.min(1,dt*6));yaw=ahead();if(u>=1){c.phase="down";aloft=false;if(c.part!==undefined)mark(c.to,c.part)}return far>0}
+    const z=Math.max(end,pos.z-PACE*dt*speed),go=z<pos.z;onRoad(z,Math.min(1,dt*3));
+    if(!go&&(looking||gaze<.04)){climb=null;const f=arrived;arrived=null;if(f)setTimeout(f)}return go};
   // lantern light: comes on at sunset and is full at night. The light itself hangs between the flame and the learner, so their face and book are lit too.
   const lantern=new THREE.PointLight(0xffb45a,0,10,1.6),halo=new THREE.Sprite(new THREE.SpriteMaterial({map:soft,color:lin(0xffa640),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));halo.scale.setScalar(1.5);scene.add(lantern,halo);
   const lightUp=()=>{lantern.distance=lane===null?10:13;if(lane!==null){halo.visible=false;lantern.intensity=flame?4:0;if(flame){const f=flame.position;lantern.position.set(trail(f.z),f.y+2,f.z)}return}
+    for(const s of study)for(const o of s.userData.evening||[])o.visible=mood.st>.04;
     const g=study[place],on=(.4*sm(0,.08,mood.st)+.6*sm(.08,.9,mood.st))*(1-sm(0,.3,gaze));g.localToWorld(halo.position.copy(g.userData.lamp));const by=toWorld(SEAT[place].x,SEAT[place].z+.75);lantern.position.copy(halo.position);lantern.position.x+=(by.x-lantern.position.x)*.6;lantern.position.z+=(by.z-lantern.position.z)*.6;lantern.position.y=Math.max(halo.position.y+.45,g.userData.at.y+1.25);
     lantern.intensity=3*on;halo.material.opacity=.6*on;halo.visible=on>.01;glow.color.copy(lin(0xffc65c)).multiplyScalar(1+.7*on)};
   // letters rise out of the open book on the lessons page
@@ -501,10 +538,10 @@ export function createWorld(box,{level=()=>0}={}){
   const watch=new ResizeObserver(()=>{size();wake()});watch.observe(box);size();
   const arrive=i=>{goal=null;place=i;mode="road";sit=idle=0;heading=null;settle(i);sea.visible=i===LAST;yaw=ahead();pitch=PITCH[i]};
   // a slower computer gets a softer picture instead of a jerky one
-  const BEST=Math.min(devicePixelRatio,1.25);let sharp=Math.min(.6,BEST),raf=0,calmFrames=0,live=false,rest=false,calm=0,sum=0,seen=0,sig="",ratio=0;
+  const BEST=Math.min(devicePixelRatio,1.25);let sharp=Math.min(.6,BEST),raf=0,calmFrames=0,live=true,rest=false,calm=0,sum=0,seen=0,sig="",ratio=0;
   const setRatio=q=>{if(q!==ratio){ratio=q;renderer.setPixelRatio(q)}};
   // a fast computer climbs to full sharpness and stays fully alive; a slow one gets softer while it moves
-  const ease=ms=>{if(rest||ms>1500)return;sum+=ms;if(++seen<12)return;const avg=sum/seen;sum=seen=0;if(avg<38){if(sharp<BEST)sharp=Math.min(BEST,sharp*1.3);else live=true}else if(avg>60){live=false;sharp=Math.max(.4,sharp*.8)}};
+  const ease=ms=>{if(rest||ms>1500)return;sum+=ms;if(++seen<12)return;const avg=sum/seen;sum=seen=0;if(avg<45){live=true;if(sharp<BEST)sharp=Math.min(BEST,sharp*1.3)}else if(avg>60){if(sharp>.5)sharp=Math.max(.5,sharp*.8);else if(avg>90)live=false}};
   const heldP=V(),heldQ=new THREE.Quaternion(),lastP=V(),lastQ=new THREE.Quaternion();let lastTurn=0,moving=null;
   const pass=(alive,run)=>{moving=moving||new Set([hiker,here,...rings,...fly.groups,...shower.map(q=>q.m),letters]);const was=[],hide=o=>{if(o.visible){o.visible=false;was.push(o)}},cloth=near.getObjectByName("cloth");
     for(const o of scene.children){if(o.isLight||o===sun.target||o===hiker)continue;if(o===near)near.children.forEach(c=>{if((c===cloth)!==alive)hide(c)});else if(moving.has(o)!==alive&&!(alive&&o===study[place]))hide(o)}
@@ -515,7 +552,7 @@ export function createWorld(box,{level=()=>0}={}){
   const settled=()=>{ // may the land rest now?
     const now=[lampSig,ready,place,chosen,marked,sky,strip3,mode,sit,box.clientWidth,box.clientHeight].join(),same=now===sig;sig=now;const want=SKY[sky],off=Math.abs(mood.el-want.el)+Math.abs(mood.st-want.st)+Math.abs(mood.p-want.p)+Math.abs(mood.top.b-want.top.b);
     const slid=lastP.distanceTo(cam.position),spun=lastQ.angleTo(cam.quaternion),turn=Math.abs(hiker.rotation.y-lastTurn);lastP.copy(cam.position);lastQ.copy(cam.quaternion);lastTurn=hiker.rotation.y;
-    if(live||!same||leg||onward||off>.03||grab){calm=0;return false}
+    if(live||!same||leg||climb||onward||off>.03||grab){calm=0;return false}
     if(rest)return heldP.distanceTo(cam.position)<.1+gaze&&heldQ.angleTo(cam.quaternion)<.006&&turn<.05;
     calm=slid<.004+gaze*.1&&spun<.0008&&turn<.01?calm+1:0;return calm>5};
   const show=()=>{
@@ -532,21 +569,23 @@ export function createWorld(box,{level=()=>0}={}){
     if(now-last<30)return;ease(now-last); // a steady 30 pictures a second
     const dt=Math.max(0,Math.min((now-last)/1000,.25));last=now;time+=dt;U.uT.value=time;
     let walking=false,roaming=false;
-    {const keys=keysHeld();walking=errand(dt,keys);if(lane!==null)walking=march(dt);else if(!leg&&chosen&&mode==="road"&&!walking)walking=roaming=roam(dt)}
-    if(!leg&&onward&&chosen&&place<LAST&&happy()<.01&&(mode==="road"||!canSit())){along=Math.min(along+onward,GAP);onward=0;leg={to:place,t:0,fresh:true}}
+    {const keys=keysHeld();walking=climb?climbOn(dt):errand(dt,keys);if(climb);else if(lane!==null)walking=march(dt);else if(!leg&&chosen&&mode==="road"&&!walking)walking=roaming=roam(dt)}
+    if(!leg&&!climb&&onward&&chosen&&place<LAST&&happy()<.01&&(mode==="road"||!canSit())){along=Math.min(along+onward,GAP);if(still)leg={to:place,t:0,fresh:true};else{climb={to:place,along,phase:"lift",t:0};along=Math.max(0,along-onward)}onward=0}
     if(leg){leg.t+=dt*speed;const half=LEG/PACE;walking=true;
       if(leg.t<half){heading=null;if(place<LAST){const z=pos.z-PACE*dt*speed,x=pos.x+(trail(z)-pos.x)*Math.min(1,dt*1.2);pos.set(x,heightAt(x,z),z)}veil.style.opacity=sm(half-1.5,half-.15,leg.t)}
       else{if(place!==leg.to||leg.fresh){leg.fresh=false;arrive(leg.to)}const left=Math.max(0,LEG-(leg.t-half)*PACE);if(canSit()){walking=false;if(mode!=="seat")seatNow()}else put(place,left);veil.style.opacity=1-sm(half+1.1,half+2.7,leg.t);if(!left){leg=null;walking=false;const f=arrived;arrived=null;if(f)setTimeout(f)}}
       orbit*=1-Math.min(1,dt*2);tilt*=1-Math.min(1,dt*2)}
+    if(waiting.length&&atRest())waiting.shift()();
+    signs.visible=lane===null&&(near3||gaze>.3);
     joy.t+=dt;const glad=walking?0:happy();rain(dt);
     hiker.position.copy(pos);if(mode!=="road"&&gaze>.002){const c=spot(place),g=sm(0,1,gaze);hiker.position.set(pos.x+(c.x-pos.x)*g,pos.y+(heightAt(c.x,c.z)-pos.y)*g,pos.z+(c.z-pos.z)*g)}hiker.position.y+=drop;if(!still&&joy.p>.55)hiker.position.y+=Math.abs(Math.sin(joy.t*4.2))*.26*(joy.p-.35)*glad;
     const dir=place===LAST?0:Math.atan2(trail(pos.z-1)-pos.x,1);
-    const face=mode==="seat"&&gaze<=.3?heading:!chosen||glad>.05||gaze>.3?-(yaw+orbit)+(chosen?.12:0):talking&&!walking&&mode==="road"?-(yaw+orbit)+.25:heading!==null?heading:walking?Math.PI-dir:Math.PI-yaw+2.45;
+    const face=mode==="seat"&&gaze<=.3?heading:!chosen||glad>.05||gaze>.3&&!climb?-(yaw+orbit)+(chosen?.12:0):talking&&!walking&&mode==="road"?-(yaw+orbit)+.25:heading!==null?heading:walking?Math.PI-dir:Math.PI-yaw+2.45;
     hiker.rotation.y+=Math.atan2(Math.sin(face-hiker.rotation.y),Math.cos(face-hiker.rotation.y))*Math.min(1,dt*(roaming?10:walking?7:3));
     talk+=((talking&&!walking?1:0)-talk)*Math.min(1,dt*7);close+=((talking&&!walking?1:glad>.05?.8:chosen?0:.85)-close)*(still?1:Math.min(1,dt*2.2));
     {const loud=talking&&level()>.1?1:0;voice+=(loud-voice)*Math.min(1,dt*(loud?12:2.2))}
     unpose();for(const k in people){const p=people[k];if(!p.mixer)continue;p.group.visible=shown.includes(k);p.group.position.x+=((chosen?0:p.x)-p.group.position.x)*(still?1:Math.min(1,dt*3));
-      if(walking&&p.group.visible)p.mixer.update(dt*speed*(roaming?1.6:1.08)*(p.child?1.3:1));else p.mixer.setTime(p.standAt)}
+      if(walking&&p.group.visible)p.mixer.update(dt*speed*(roaming?1.6:1.08)*(p.child?1.3:1));else p.mixer.setTime(p.standAt);p.upright(walking)}
     const want=SKY[sky],k=still?1:Math.min(1,dt*1.3);
     mood.top.lerp(want.top,k);mood.hor.lerp(want.hor,k);mood.sun.lerp(want.sun,k);["p","amb","st","el","az"].forEach(n=>mood[n]+=(want[n]-mood[n])*k);
     toSun.set(Math.sin(mood.az)*Math.cos(mood.el),Math.sin(mood.el),-Math.cos(mood.az)*Math.cos(mood.el));domeU.st.value=mood.st;
@@ -565,7 +604,7 @@ export function createWorld(box,{level=()=>0}={}){
     const turnAway=.5-.5*Math.cos(orbit),up=(pitch*(1-turnAway)-6*turnAway)/57.3-tilt;
     cam.lookAt(cx+Math.sin(a)*Math.cos(up)*10,cy+Math.sin(up)*10,cz-Math.cos(a)*Math.cos(up)*10);
     // Progress lifts the camera, so the whole road is in the picture
-    gaze+=((looking?1:0)-gaze)*(still?1:Math.min(1,dt*1.8));if(gaze>.002){const g=sm(0,1,gaze),q=cam.quaternion.clone();cam.position.lerp(V(orbit*-60,150,150),g);cam.lookAt(0,box.clientWidth>860?84:104,-175);const w=cam.quaternion.clone();cam.quaternion.copy(q).slerp(w,g)}
+    gaze+=((looking||aloft?1:0)-gaze)*(still?1:Math.min(1,dt*1.8));if(gaze>.002){const g=sm(0,1,gaze),q=cam.quaternion.clone();cam.position.lerp(V(orbit*-60,150,150),g);cam.lookAt(0,box.clientWidth>860?84:104,-175);const w=cam.quaternion.clone();cam.quaternion.copy(q).slerp(w,g)}
     {const g=sm(0,1,gaze);grow(g);hiker.scale.setScalar(1+g*12)}
     pin(time);riseLetters(time);lightUp();
     settledNow=settled();if(settledNow&&rest){cam.position.copy(heldP);cam.quaternion.copy(heldQ)}
@@ -574,7 +613,7 @@ export function createWorld(box,{level=()=>0}={}){
     // shadows are redrawn while somebody moves, and only now and then otherwise
     if(walking||talk>.02||sit>0&&sit<1||!chosen||++calmFrames%12===0)renderer.shadowMap.needsUpdate=true;
     show();
-    if(paused&&allHere()&&!leg&&(rest||live)){cancelAnimationFrame(raf);raf=0} // a page covers the land: draw nothing
+    if(paused&&!waiting.length&&allHere()&&!leg&&!climb&&(rest||live)){cancelAnimationFrame(raf);raf=0} // a page covers the land: draw nothing
   }
   const wake=()=>{if(!raf&&!ending.signal.aborted)raf=requestAnimationFrame(frame)};
   raf=requestAnimationFrame(frame);
@@ -586,24 +625,28 @@ export function createWorld(box,{level=()=>0}={}){
     /** Walk to a stop; `arrived` runs when the walker is really there. */
     goTo(i,done,part=0){
       if(i===place&&!leg){done();return}
+      if(!still&&!leg&&!climb&&chosen&&lane===null&&i>place){joy.t=joy.len;arrived=done;climb={to:i,along:part*GAP,part,phase:"out",t:0};wake();return}
       arrived=done;along=part*GAP;
       if(leg)leg.to=i;else if(still){arrived=null;arrive(i);put(i,0);done()}else leg={to:i,t:0}},
+    whenFree(run){waiting.push(run);wake();return()=>{waiting=waiting.filter(f=>f!==run)}},
+    /** The round level signs over the road; from above they always show. */
+    signs(on){near3=on;wake()},
     talk(v){talking=v},
     cheer(level,big){const p={A1:.35,A2:.45,B1:.6,B2:.75,C1:.9,C2:1}[level]||.45;Object.assign(joy,{t:0,len:big?6:3,p});if(big&&!still){party=0;pieces=Math.round(PIECES*p)}},
     sky(i){sky=i;wake()},mark(n,part){mark(n,part);wake()},look(v){looking=v},walkOn(m){onward+=m;wake()},
     /** The lessons page shows the learner in a strip at the top. */
     strip(v){if(v!==strip3){strip3=v;size();wake()}},
     /** Begin with the name on the screen, then walk up to this stop. */
-    begin(i,part=0){along=part*GAP;arrive(i);if(still)put(i,0);else{put(i,LEG);leg={to:i,t:LEG/PACE}}},
+    begin(i,part=0){climb=null;aloft=false;along=part*GAP;arrive(i);if(still)put(i,0);else{put(i,LEG);leg={to:i,t:LEG/PACE}}},
     /** Night on the road with seven lanterns; the learner stands at number `at`. C2 is the walk up to the summit. */
-    lanterns(n,at){lane=n;along=n===LAST?46:0;onward=0;leg=arrived=null;veil.style.opacity=0;const i=Math.min(n,LAST-1);arrive(i);put(i,0);buildLamps();stand(standZ(at));yaw=along16();pitch=9;hiker.rotation.y=Math.PI;
+    lanterns(n,at){climb=null;aloft=false;lane=n;along=n===LAST?46:0;onward=0;leg=arrived=null;veil.style.opacity=0;const i=Math.min(n,LAST-1);arrive(i);put(i,0);buildLamps();stand(standZ(at));yaw=along16();pitch=9;hiker.rotation.y=Math.PI;
       signs.visible=false;study.forEach(g=>g.visible=false);size();light([],at)},
     light(lit,next){if(lane!==null)light(lit,next)},
     walkTo(k){if(lane!==null){goal=Math.min(pos.z,standZ(k));wake()}},
     /** Back to the daily road; follow it with begin(). */
     leave(){if(lane===null)return;lane=null;clearLamps();study.forEach(g=>g.visible=true);signs.visible=true;size();wake()},
     hold(k,v){held[k]=v},
-    dispose(){ending.abort();cancelAnimationFrame(raf);watch.disconnect();whenReady=arrived=null;
+    dispose(){ending.abort();cancelAnimationFrame(raf);watch.disconnect();whenReady=arrived=null;waiting=[];
       scene.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})});
       grain.dispose();renderer.dispose();renderer.forceContextLoss();box.replaceChildren()}};
 }

@@ -9,6 +9,12 @@ export interface ChatSessionSummary {
   last_message_at: string | null;
 }
 
+export interface ChatReply {
+  response: string;
+  /** The learner's sentence without its mistake, or nothing when it was fine. */
+  correction?: string | null;
+}
+
 export const chatApi = {
   // lessonId scopes the mentor's RAG retrieval to only that lesson's
   // uploaded material (see PGVectorRetriever.retrieve()) - omit it for
@@ -20,7 +26,7 @@ export const chatApi = {
   sessions: (): Promise<ChatSessionSummary[]> =>
     client.get("/chat/sessions").then((r) => r.data.sessions),
 
-  sessionMessages: (sessionId: string): Promise<{ role: "user" | "assistant"; content: string }[]> =>
+  sessionMessages: (sessionId: string): Promise<{ role: "user" | "assistant"; content: string; correction?: string | null }[]> =>
     client.get(`/chat/sessions/${sessionId}`).then((r) => r.data.messages),
 
   deleteSession: (sessionId: string): Promise<void> =>
@@ -28,8 +34,8 @@ export const chatApi = {
 
   // spoken: the message came from speech recognition, so the mentor must not
   // correct its capitals or punctuation.
-  send: (message: string, sessionId = "default", lessonId?: string, spoken?: boolean): Promise<string> =>
+  send: (message: string, sessionId = "default", lessonId?: string, spoken?: boolean): Promise<ChatReply> =>
     client
       .post("/chat", { message, session_id: sessionId, lesson_id: lessonId, spoken })
-      .then((r) => r.data.response),
+      .then((r) => r.data),
 };
