@@ -18,6 +18,7 @@ import AdminContentUploadPage from "../features/admin/AdminContentUploadPage";
 import AdminUsersPage from "../features/admin/AdminUsersPage";
 import AdminUserPage from "../features/admin/AdminUserPage";
 import AdminLessonsPage from "../features/admin/AdminLessonsPage";
+import AdminLevelTestPage from "../features/admin/AdminLevelTestPage";
 import AdminMessagesPage from "../features/admin/AdminMessagesPage";
 import AdminMusicPage from "../features/admin/AdminMusicPage";
 import AdminPlansPage from "../features/admin/AdminPlansPage";
@@ -119,6 +120,7 @@ export const routes: RouteObject[] = [
       { path: "users", element: <AdminUsersPage /> },
       { path: "users/:userId", element: <AdminUserPage /> },
       { path: "lessons", element: <AdminLessonsPage /> },
+      { path: "level-test", element: <AdminLevelTestPage /> },
       { path: "pronunciation", element: <AdminPronunciationPage /> },
       { path: "plans", element: <AdminPlansPage /> },
       { path: "messages", element: <AdminMessagesPage /> },

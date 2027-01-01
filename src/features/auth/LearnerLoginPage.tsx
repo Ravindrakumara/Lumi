@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import PasswordInput from "../../components/atoms/PasswordInput";
 import GoogleSignInButton from "../../components/organisms/GoogleSignInButton";
 import { useAuth, type AuthApiError } from "../../hooks/useAuth";
+import { useAutofilled } from "../../hooks/useAutofilled";
 import { useCaptcha } from "../../hooks/useCaptcha";
 import "../home/home.css";
 
@@ -14,12 +16,14 @@ export default function LearnerLoginPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [googleError, setGoogleError] = useState("");
 
   // On sign up always; on login after a few wrong passwords, when the server says so.
   const [robotCheck, setRobotCheck] = useState(false);
   const captcha = useCaptcha(isNew || robotCheck);
+
+  const { autofilled, onAnimationStart } = useAutofilled();
+  const empty = isNew ? !name.trim() || !email || !password : !autofilled && (!email || !password);
 
   const goHome = () => navigate("/", { replace: true });
   const pending = loginPending || registerPending;
@@ -65,7 +69,7 @@ export default function LearnerLoginPage() {
 
       <main className="au-card">
         <h1>{isNew ? "Create your account" : "Welcome back"}</h1>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} onAnimationStart={onAnimationStart}>
           {isNew ? (
             <label className="au-field">
               Your name
@@ -84,8 +88,7 @@ export default function LearnerLoginPage() {
           </label>
           <label className="au-field">
             Password
-            <input
-              type={showPassword ? "text" : "password"}
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isNew ? "new-password" : "current-password"}
@@ -94,11 +97,8 @@ export default function LearnerLoginPage() {
             />
             {isNew ? <small>Use 8 letters or numbers, or more.</small> : null}
           </label>
-          <button type="button" className="hm-line" onClick={() => setShowPassword(!showPassword)}>
-            {showPassword ? "Hide password" : "Show password"}
-          </button>
           {isNew ? null : (
-            <Link to="/forgot" className="hm-line float-right">
+            <Link to="/forgot" className="hm-line">
               Forgot your password?
             </Link>
           )}
@@ -110,7 +110,7 @@ export default function LearnerLoginPage() {
             </p>
           ) : null}
 
-          <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending || captcha.missing}>
+          <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending || captcha.missing || empty}>
             {pending ? "Please wait…" : isNew ? "Create account" : "Log in"}
           </button>
         </form>

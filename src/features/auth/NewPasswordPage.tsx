@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../../api/authApi";
+import PasswordInput from "../../components/atoms/PasswordInput";
 import { useCaptcha } from "../../hooks/useCaptcha";
 import { useAuthStore } from "../../store/authStore";
 import { problemOf } from "../daily/parts";
@@ -15,13 +16,13 @@ export default function NewPasswordPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
-  const [show, setShow] = useState(false);
 
   const captcha = useCaptcha(!token);
+  const empty = token ? !password || !again : !email.trim();
   const notTheSame = Boolean(again) && again !== password;
 
-  // A tick works once, also when the email was sent: the next address needs a new one.
-  const ask = useMutation({ mutationFn: () => authApi.forgot(email.trim(), captcha.ticked), onSettled: captcha.again });
+  // A tick works once: the next try needs a new one.
+  const ask = useMutation({ mutationFn: () => authApi.forgot(email.trim(), captcha.ticked), onError: captcha.again });
   const change = useMutation({
     mutationFn: () => authApi.reset(token, password),
     onSuccess: () => {
@@ -49,9 +50,6 @@ export default function NewPasswordPage() {
               If <b className="break-all">{email.trim()}</b> has an account, we sent a link to it. The link works for 30 minutes. Look in
               your spam folder too.
             </p>
-            <button type="button" className="hm-line mt-3" onClick={() => ask.reset()}>
-              Use another email
-            </button>
           </>
         ) : (
           <>
@@ -62,8 +60,7 @@ export default function NewPasswordPage() {
                 <>
                   <label className="au-field">
                     New password
-                    <input
-                      type={show ? "text" : "password"}
+                    <PasswordInput
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
@@ -75,8 +72,7 @@ export default function NewPasswordPage() {
                   </label>
                   <label className="au-field">
                     The same password again
-                    <input
-                      type={show ? "text" : "password"}
+                    <PasswordInput
                       value={again}
                       onChange={(e) => setAgain(e.target.value)}
                       autoComplete="new-password"
@@ -85,9 +81,6 @@ export default function NewPasswordPage() {
                     />
                     {notTheSame ? <small role="status">The two passwords are not the same yet.</small> : null}
                   </label>
-                  <button type="button" className="hm-line" onClick={() => setShow(!show)}>
-                    {show ? "Hide password" : "Show password"}
-                  </button>
                 </>
               ) : (
                 <label className="au-field">
@@ -101,7 +94,7 @@ export default function NewPasswordPage() {
                   {problemOf(work.error)}
                 </p>
               ) : null}
-              <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={work.isPending || captcha.missing || notTheSame}>
+              <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={work.isPending || captcha.missing || empty || notTheSame}>
                 {work.isPending ? "Please wait…" : token ? "Save the new password" : "Send the link"}
               </button>
             </form>

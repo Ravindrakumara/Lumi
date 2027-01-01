@@ -1,5 +1,6 @@
 import {
   ChartPieIcon,
+  ClipboardDocumentCheckIcon,
   CreditCardIcon,
   DocumentTextIcon,
   EnvelopeIcon,
@@ -21,6 +22,7 @@ const NAV_ITEMS: (NavItemConfig & { page: AdminPageKey })[] = [
   { to: "/admin/content", label: "RAG Content", icon: DocumentTextIcon, page: "content" },
   { to: "/admin/users", label: "Users", icon: UsersIcon, page: "users" },
   { to: "/admin/lessons", label: "Lesson Editor", icon: PencilSquareIcon, page: "lessons" },
+  { to: "/admin/level-test", label: "Level Test", icon: ClipboardDocumentCheckIcon, page: "lessons" },
   { to: "/admin/pronunciation", label: "Pronunciation", icon: MicrophoneIcon, page: "lessons" },
   { to: "/admin/messages", label: "Messages", icon: EnvelopeIcon, page: "messages" },
   { to: "/admin/music", label: "Music", icon: MusicalNoteIcon, page: "music" },
