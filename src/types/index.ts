@@ -159,6 +159,8 @@ export type AdminRole = "root_admin" | "manager" | "receptionist" | "it_admin";
 export interface AuthResponse {
   token: string;
   user: User;
+  /** Something the person has to know about this login. */
+  notice?: string;
 }
 
 // --- TOTP two-factor auth (see web/auth_routes.py, web/totp_routes.py) --
