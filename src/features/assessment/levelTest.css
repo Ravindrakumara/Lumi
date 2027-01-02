@@ -9,6 +9,12 @@
 .lt-cover { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; color: #fff; background: radial-gradient(circle at 50% 120%, #1c4fb0, #071536 45%, #02060f 80%); transition: opacity 1.8s ease 0.3s; }
 .lt-cover.lt-open { opacity: 0; pointer-events: none; }
 
+/* All parts of the test, and where the learner is. */
+.lt-steps { position: absolute; z-index: 2; left: 20px; top: calc(16px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; margin: 0; padding: 6px; list-style: none; border-radius: 999px; background: rgb(7 18 44 / 0.78); font-size: 0.92rem; }
+.lt-steps li { padding: 5px 13px; border-radius: 999px; color: #dbe7ff; white-space: nowrap; }
+.lt-steps [aria-current] { background: #ffd257; color: #10204a; font-weight: 700; }
+.lt-steps .lt-done { color: #a5e8b4; }
+
 .lt-panel { position: absolute; z-index: 2; right: 28px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: min(47%, 520px); max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; padding: 4px; }
 .lt-swap { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: lt-in 0.55s ease both; transition: opacity 0.4s ease, filter 0.4s ease, transform 0.4s ease; }
 .lt-swap.lt-away { opacity: 0; filter: blur(8px); transform: translateY(8px); animation: none; }
@@ -87,6 +93,8 @@
 /* Phones held upright. */
 @media (max-width: 859px) and (orientation: portrait) {
   .lt-panel { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 64dvh; }
+  .lt-steps { left: 8px; right: 8px; justify-content: center; gap: 2px; font-size: 0.84rem; }
+  .lt-steps li { padding: 5px 9px; }
   .lt-ball-button { width: 108px; height: 108px; margin: 0 0 -6px auto; }
   .lt-pad { bottom: auto; top: calc(58px + env(safe-area-inset-top, 0px)); grid-template: repeat(2, 42px) / repeat(3, 42px); }
   .lt-keys { bottom: auto; top: 60px; }

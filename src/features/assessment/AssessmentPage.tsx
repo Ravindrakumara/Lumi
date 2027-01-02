@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { assessmentApi } from "../../api/assessmentApi";
-import { levelTestApi } from "../../api/levelTestApi";
+import { levelTestApi, type Skill } from "../../api/levelTestApi";
 import { myDataApi } from "../../api/myDataApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -42,6 +42,22 @@ const TALK = 0;
 const READ = 1;
 const TYPE = 2;
 const TOP = 3;
+
+/** What the learner does. Listening and reading share one stop, so the signs alone would look like three parts. */
+const PARTS = ["Talk", "Listen", "Read", "Write"];
+
+const SKILLS = ["speaking", "listening", "reading", "writing"];
+const GOES_ON_MS = 36 * 3600 * 1000;
+
+/** The part after the last one that was done today or yesterday; 0 for a new test. */
+function nextPart(skills: Skill[], reads: boolean): number {
+  const recent = new Date(Date.now() - GOES_ON_MS).toISOString().slice(0, 10);
+  const day = (part: number) => skills.find((skill) => skill.key === SKILLS[part] && !skill.from_talk)?.day ?? "";
+  for (let part = reads ? 3 : 1; part > 0; part -= 1) {
+    if (day(part - 1) >= recent && day(part) < day(part - 1)) return part;
+  }
+  return 0;
+}
 
 /** Younger children talk and listen only. */
 const READS_FROM = 8;
@@ -172,17 +188,28 @@ export default function AssessmentPage() {
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const saveProfile = useSaveProfile();
   const reads = profile?.age == null || profile.age >= READS_FROM;
-  // A part that the learner left goes on where it was, because its clock does.
+  // The part (see PARTS) where a learner who left goes on. An open one comes first, because its clock runs.
   const { data: leftAt } = useQuery({
     queryKey: ["level-test", "left-at"],
     queryFn: async () => {
-      const [reading, typing] = await Promise.all([levelTestApi.clock("reading"), levelTestApi.clock("typing")]);
-      return typing.open ? TYPE : reading.open ? READ : TALK;
+      const [{ skills }, reading, typing] = await Promise.all([levelTestApi.skills(), levelTestApi.clock("reading"), levelTestApi.clock("typing")]);
+      return typing.open ? 3 : reading.open ? 2 : nextPart(skills, reads);
     },
     enabled: Boolean(profile?.cefr_level),
     staleTime: Infinity, // only what was open when the page opened
     gcTime: 0,
   });
+
+  const readingNow = Boolean(levels.listening) || (leftAt ?? 0) >= 2;
+  const part = stop === TYPE ? 3 : stop === READ ? (readingNow ? 2 : 1) : 0;
+  // Parts that were done before "Finish later" belong in the result too.
+  const { data: saved } = useQuery({
+    queryKey: ["level-test", "skills"],
+    queryFn: levelTestApi.skills,
+    enabled: stop === TOP,
+    staleTime: 0,
+  });
+  const levelOf = (key: string) => saved?.skills.find((skill) => skill.key === key)?.level;
 
   // Nothing is asked before the learner knows what is saved.
   const { data: notice, isLoading: noticeLoading } = useQuery({
@@ -326,7 +353,7 @@ export default function AssessmentPage() {
   function chooseWalker(choice: Walker) {
     setWalker(choice);
     if (choice !== profile?.walker) saveProfile.mutate({ walker: choice }); // the same walker goes on along the road
-    if (leftAt) return setStop(leftAt);
+    if (leftAt) return setStop(leftAt === 3 ? TYPE : READ);
     if (lastLumi && !mutedRef.current) void playback.speak(lastLumi);
   }
 
@@ -477,13 +504,13 @@ export default function AssessmentPage() {
 
   function renderTop() {
     const overall = profile?.cefr_level ?? result?.cefr_level;
-    const spoke = result?.fluency_hesitation.score != null;
+    const spoke = result ? result.fluency_hesitation.score != null : Boolean(levelOf("speaking"));
     const rows = [
-      [spoke ? "Speaking" : "Your typed talk", result?.cefr_level],
-      ["Listening", levels.listening],
-      ["Reading", levels.reading],
-      ["Writing", levels.typing],
-    ].filter(([, level]) => level);
+      [result && !spoke ? "Your typed talk" : "Speaking", result?.cefr_level ?? levelOf("speaking")],
+      ["Listening", levels.listening ?? levelOf("listening")],
+      ["Reading", levels.reading ?? levelOf("reading")],
+      ["Writing", levels.typing ?? levelOf("writing")],
+    ].slice(0, reads ? 4 : 2);
     return (
       <>
         <Words text="You did it! You are at the top." />
@@ -494,10 +521,10 @@ export default function AssessmentPage() {
           {rows.map(([label, level]) => (
             <p key={label} className="lt-score">
               <span>{label}</span>
-              <b>{level}</b>
+              <b>{level ?? "Not tested"}</b>
             </p>
           ))}
-          {result && !spoke ? <p className="lt-note">You typed in the talk, so you have no speaking level yet. Talk with me next time to get one.</p> : null}
+          {saved && !spoke ? <p className="lt-note">You typed in the talk, so you have no speaking level yet. Talk with me next time to get one.</p> : null}
           {result ? (
             <details onToggle={() => setStaying(true)}>
               <summary>{spoke ? "More about your speaking" : "More about your typed talk"}</summary>
@@ -563,7 +590,7 @@ export default function AssessmentPage() {
       id: "walker",
       content: profile?.walker ? (
         <>
-          <Words text={leftAt ? "Welcome back. Your test is still open. Let us finish it." : "Hi, I am Lumi. Are you ready to walk with me?"} />
+          <Words text={leftAt ? `Welcome back. Let us go on with part ${leftAt + 1}: ${PARTS[leftAt]}.` : "Hi, I am Lumi. Are you ready to walk with me?"} />
           <button type="button" className="lt-main" onClick={() => chooseWalker(profile.walker!)}>
             I am ready
           </button>
@@ -592,7 +619,7 @@ export default function AssessmentPage() {
       content: (
         <>
           <div className="lt-part">
-            {levels.listening || leftAt === READ ? (
+            {readingNow ? (
               <ReadingPart
                 onResult={cheer}
                 onDone={(reading) => {
@@ -652,6 +679,15 @@ export default function AssessmentPage() {
           if (arrivedAt === TOP) setJoy({ level: profile?.cefr_level ?? result?.cefr_level ?? "A1", big: true });
         }}
       />
+      {opened && walker && stop !== TOP ? (
+        <ol className="lt-steps" aria-label="Parts of the test">
+          {(reads ? PARTS : PARTS.slice(0, 2)).map((name, index) => (
+            <li key={name} className={index < part ? "lt-done" : ""} aria-current={index === part ? "step" : undefined}>
+              <b>{index < part ? "✓" : index + 1}</b> {name}
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <main className="lt-panel">
         <FadeSwap id={view.id}>{view.content}</FadeSwap>
       </main>

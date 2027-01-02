@@ -31,6 +31,8 @@ export interface Skill {
   /** null: not tested, never guessed. */
   level: string | null;
   day: string | null;
+  /** Listening that was only heard in the talk, not tested. */
+  from_talk: boolean;
   why: string[];
   /** The learner's own words. */
   said: string | null;
