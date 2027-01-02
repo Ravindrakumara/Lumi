@@ -23,8 +23,9 @@ interface UseVoiceConversationOptions {
   /** How long the learner may stay quiet mid-turn before the hook decides
    * they have finished. Surfaces where people think before speaking - the
    * placement assessment most of all - should pass something generous;
-   * being cut off mid-sentence is far worse than a beat of silence. */
-  silenceDurationMs?: number;
+   * being cut off mid-sentence is far worse than a beat of silence. A
+   * function is asked at the start of every turn. */
+  silenceDurationMs?: number | (() => number);
 }
 
 /** Hands-free voice mode: holds one open microphone stream for the whole
@@ -122,7 +123,7 @@ export function useVoiceConversation({
     // waiting out the silence timer - "I've finished, answer me now".
     recorderRef.current = recorder;
     vad.start(stream, {
-      silenceDurationMs,
+      silenceDurationMs: typeof silenceDurationMs === "function" ? silenceDurationMs() : silenceDurationMs,
       onSilenceAfterSpeech: () => {
         if (recorder.state !== "inactive") recorder.stop();
       },

@@ -2,20 +2,18 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { useRef, useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import Spinner from "../../components/atoms/Spinner";
+import BirthDateField from "../../components/molecules/BirthDateField";
 import { BANDS } from "../../constants/cefr";
 import { NATIVE_LANGUAGE_OPTIONS, REASONS } from "../../constants/onboarding";
 import { useDayTime } from "../../hooks/useDayTime";
 import { stageOf, useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import type { Profile, ProfileUpdateRequest } from "../../types";
+import { problemOf } from "../../utils/problem";
 import RoadScene from "../home/RoadScene";
 import type { Walker } from "../home/road";
 import "../home/home.css";
 import FirstTalk from "./FirstTalk";
 import "./welcome.css";
-
-// Matches the backend's enforced minimum (profiles.age CHECK constraint).
-const MIN_AGE = 5;
-const MAX_AGE = 120;
 
 const SCREENS = ["hello", "reason", "language", "age", "walker", "talk", "level"] as const;
 type Screen = (typeof SCREENS)[number];
@@ -43,9 +41,11 @@ function Welcome({ profile }: { profile: Profile }) {
   // Fixed at the start: finishing the welcome goes to the level test, not Home.
   const [alreadyDone] = useState(profile.onboarding_completed);
   const [screen, setScreen] = useState<Screen>(profile.walker ? "talk" : "hello");
-  const [age, setAge] = useState(profile.age ? String(profile.age) : "");
-  const [ageError, setAgeError] = useState("");
+  const [born, setBorn] = useState(profile.birth_date ?? "");
   const [spoke, setSpoke] = useState(false);
+
+  // Younger children talk and listen only.
+  const small = profile.age != null && profile.age < 8;
 
   const at = SCREENS.indexOf(screen);
   const next = () => setScreen(SCREENS[at + 1]);
@@ -57,12 +57,7 @@ function Welcome({ profile }: { profile: Profile }) {
 
   function saveAge(e: React.FormEvent) {
     e.preventDefault();
-    const value = Number(age);
-    if (!Number.isInteger(value) || value < MIN_AGE || value > MAX_AGE) {
-      return setAgeError(`Please write a number from ${MIN_AGE} to ${MAX_AGE}.`);
-    }
-    setAgeError("");
-    keep({ age: value });
+    if (born) keep({ birth_date: born });
   }
 
   const choice = (name: string, answer: ProfileUpdateRequest) => (
@@ -106,28 +101,12 @@ function Welcome({ profile }: { profile: Profile }) {
     ),
     age: (
       <form onSubmit={saveAge} noValidate>
-        <h1>How old are you?</h1>
-        <p id="age-help">Then I choose the right words for you.</p>
-        <div className="wl-type">
-          <input
-            id="welcome-age"
-            type="number"
-            inputMode="numeric"
-            aria-label="Your age"
-            aria-describedby={ageError ? "age-error" : "age-help"}
-            aria-invalid={Boolean(ageError)}
-            value={age}
-            onChange={(e) => setAge(e.target.value)}
-          />
-          <button type="submit" className="hm-go" disabled={save.isPending}>
-            Next
-          </button>
-        </div>
-        {ageError ? (
-          <p id="age-error" role="alert">
-            {ageError}
-          </p>
-        ) : null}
+        <h1>When were you born?</h1>
+        <p>Then I choose the right questions and words for your age. Only you can see this date.</p>
+        <BirthDateField id="welcome-birth" value={born} onChange={setBorn} />
+        <button type="submit" className="hm-go" disabled={save.isPending || !born}>
+          Next
+        </button>
         {skip}
       </form>
     ),
@@ -158,7 +137,7 @@ function Welcome({ profile }: { profile: Profile }) {
         <h1>{spoke ? "You had your first talk in English!" : "Now we find your level"}</h1>
         <p>
           {spoke ? "That was the hardest step. " : ""}Next, we find your level, so every lesson fits you. First we talk, then you
-          read and write a little. It takes about 25 minutes. It is not a school exam, and you can rest after the talk.
+          {small ? "listen a little. It takes about 10 minutes" : "listen, read and write a little. It takes about 30 minutes"}. It is not a school exam, and you can rest after the talk.
         </p>
         <button type="button" className="hm-go" disabled={save.isPending} onClick={finish}>
           Find my level
@@ -193,7 +172,7 @@ function Welcome({ profile }: { profile: Profile }) {
             </button>
           )}
           {screens[screen]}
-          {save.isError ? <p role="alert">Lumi could not save this. Check the internet and try again.</p> : null}
+          {save.isError ? <p role="alert">{problemOf(save.error)}</p> : null}
         </section>
       </main>
     </div>

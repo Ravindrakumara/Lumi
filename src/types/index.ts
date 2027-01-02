@@ -212,7 +212,15 @@ export interface Profile {
   user_id: string;
   first_name: string | null;
   last_name: string | null;
+  /** Worked out by the server, today, from the birth date. */
   age: number | null;
+  /** "2014-05-31". Only the learner gets it. */
+  birth_date: string | null;
+  /** Corrected once already: only the Lumi team can change it now. */
+  birth_date_locked: boolean;
+  ask_birth_date: boolean;
+  /** After a birthday: a program that fits better. Lumi only suggests it. */
+  suggested_program: Program | null;
   native_language: string | null;
   program: Program;
   learning_goals: string[];
@@ -244,7 +252,8 @@ export interface ProfileUpdateRequest {
   learning_aim?: string;
   first_name?: string;
   last_name?: string;
-  age?: number;
+  birth_date?: string;
+  birth_date_asked?: boolean;
   native_language?: string;
   program_id?: string;
   learning_goals?: string[];
@@ -341,6 +350,14 @@ export interface AcousticFeatures {
 export interface AssessmentTurn {
   role: "assistant" | "user";
   text: string;
+  task?: TalkTask | null;
+}
+
+/** What the learner does now: describe a picture, or talk alone. */
+export interface TalkTask {
+  kind: "picture" | "topic";
+  id: number;
+  picture: string | null;
 }
 
 export interface AssessmentSessionState {
@@ -364,6 +381,8 @@ export interface AssessmentResult {
   fluency_hesitation: DimensionScore;
   pronunciation: DimensionScore;
   listening?: DimensionScore | null;
+  /** What they said about the picture; empty without one. */
+  picture: string;
   low_confidence: boolean;
   capped_at_max: boolean;
 }
@@ -372,5 +391,6 @@ export interface AssessmentRespondResponse {
   session_id: string;
   reply: string;
   completed: boolean;
+  task: TalkTask | null;
   result: AssessmentResult | null;
 }

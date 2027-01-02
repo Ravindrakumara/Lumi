@@ -14,7 +14,7 @@ interface LevelSceneProps {
   walker: Walker | null;
   /** The learner walks as somebody near their own age. */
   stage: Stage;
-  /** 0 Talk, 1 Read, 2 Type, 3 the top. */
+  /** 0 Talk, 1 Listen and read, 2 Write, 3 the top. */
   stop: number;
   /** The learner is in the spoken interview: bring the walker close. */
   talking: boolean;

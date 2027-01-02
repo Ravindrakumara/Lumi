@@ -164,6 +164,7 @@ function ChoicePart({
   const { busy, error, run } = useTask();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const needsPlay = part === "listening" && plays === 0;
+  const aloud = Boolean(test?.question?.read_aloud);
 
   useEffect(() => () => audioRef.current?.pause(), []);
 
@@ -197,6 +198,16 @@ function ChoicePart({
       setPlays((count) => count + 1);
     }, "Could not play the sound. Check your internet connection.");
 
+  // A small child cannot read "Play": Lumi starts by herself, after their click.
+  const heard = useRef("");
+  const item = test?.question?.item;
+  useEffect(() => {
+    if (!aloud || !item || heard.current === item || busy) return;
+    heard.current = item;
+    void play();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aloud, item, busy]);
+
   const choose = (choice: number) =>
     run(async () => {
       if (!test?.question) return;
@@ -222,7 +233,7 @@ function ChoicePart({
         )
       ) : test.result ? (
         <Card>
-          <Result test={test} detail={`${test.result.correct} of ${test.total} correct.${
+          <Result test={test} detail={`${test.result.correct} of ${test.result.asked} right.${
               test.result.blank ? ` There was no time for ${test.result.blank === 1 ? "1 question" : `${test.result.blank} questions`}.` : ""
             }`} onResult={onResult} onDone={onDone} />
         </Card>
@@ -232,11 +243,11 @@ function ChoicePart({
         <Card>
           <Clock left={left} seconds={test.seconds} />
           <p className="mb-3 text-xs font-bold uppercase text-slate-400 dark:text-ink-400">
-            Question {test.number} of {test.total}
+            Question {test.number}
           </p>
           {part === "listening" ? (
             <Button onClick={play} disabled={busy || plays >= MAX_PLAYS}>
-              {plays === 0 ? "Play" : plays < MAX_PLAYS ? "Play again" : "No replays left"}
+              {plays === 0 ? "▶ Play" : plays < MAX_PLAYS ? "Play again" : "No replays left"}
             </Button>
           ) : (
             <p className="rounded-xl bg-[#fdf3d8] p-3 text-ink-900 dark:bg-ink-800 dark:text-ink-100">
@@ -247,7 +258,7 @@ function ChoicePart({
           <div className="flex flex-col gap-2">
             {test.question.options.map((option, index) => (
               <Button key={option} variant="secondary" disabled={busy || needsPlay} onClick={() => choose(index)}>
-                {option}
+                {aloud ? `${index + 1}. ${option}` : option}
               </Button>
             ))}
           </div>
@@ -318,7 +329,7 @@ export function TypingPart({ onResult, onDone }: PartProps) {
       {!test ? (
         <Ready
           part="typing"
-          about="You type a short text about one topic. A few good sentences are enough. More sentences show me more of your English."
+          about="You type a text about one topic. I show you how long it should be, and what to write about."
           onStart={start}
           busy={busy}
         />
@@ -332,6 +343,16 @@ export function TypingPart({ onResult, onDone }: PartProps) {
         <Card>
           <Clock left={left} seconds={test.seconds} />
           <p className={`mb-2 ${STRONG}`}>{writing.task}</p>
+          {writing.parts.length ? (
+            <>
+              <p className={MUTED}>Write about each of these:</p>
+              <ul className="mb-3 ml-5 list-disc text-[15px] text-ink-900 dark:text-ink-100">
+                {writing.parts.map((part) => (
+                  <li key={part}>{part}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           <textarea
             id="level-test-writing"
             value={text}
@@ -344,7 +365,7 @@ export function TypingPart({ onResult, onDone }: PartProps) {
           />
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className={MUTED}>
-              {words} words (at least {writing.min_words})
+              {words} words. Try to write about {writing.about_words}, and at least {writing.min_words}.
             </span>
             <Button onClick={submit} loading={busy} disabled={words < writing.min_words}>
               Check my writing
@@ -357,7 +378,10 @@ export function TypingPart({ onResult, onDone }: PartProps) {
   );
 }
 
-/** Reading. The interview already covers speaking and listening. */
+export function ListeningPart(props: PartProps) {
+  return <ChoicePart part="listening" title="Listening" note="Listen, and choose the right answer. You can hear it two times." {...props} />;
+}
+
 export function ReadingPart(props: PartProps) {
-  return <ChoicePart part="reading" title="Reading" note="Six short texts, one question each." {...props} />;
+  return <ChoicePart part="reading" title="Reading" note="Short texts, with one question each." {...props} />;
 }

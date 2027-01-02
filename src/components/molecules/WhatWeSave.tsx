@@ -5,11 +5,11 @@ export default function WhatWeSave({ keepDays }: { keepDays: number }) {
     <dl className="space-y-3 text-left text-[15px] leading-snug">
       <div>
         <dt className="font-bold">What we save</dt>
-        <dd>What you say and write to Lumi, as text, and your results. We do not keep your voice.</dd>
+        <dd>What you say and write to Lumi, as text, and your results. We do not keep your voice. Your birth date too, if you give it: only you can see it.</dd>
       </div>
       <div>
         <dt className="font-bold">Why</dt>
-        <dd>To find your level and to choose the right practice for you.</dd>
+        <dd>To find your level, and to choose the right practice and safety rules for your age.</dd>
       </div>
       <div>
         <dt className="font-bold">How long</dt>
