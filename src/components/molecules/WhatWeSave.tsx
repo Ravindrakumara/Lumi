@@ -22,8 +22,10 @@ export default function WhatWeSave({ keepDays }: { keepDays: number }) {
       <div>
         <dt className="font-bold">Who reads it</dt>
         <dd>
-          An AI service outside Lumi (Hugging Face and its partners) reads your words to answer and to mark them. For the
-          marking we take out your name, email and phone number. Other learners never see your words.
+          An AI service outside Lumi (Hugging Face and its partners) reads your words to answer and to mark them. It
+          also gets your age and your practice results, so Lumi can help you better. We always take out your name, email and
+          phone number first. A voice service (Microsoft) reads Lumi&apos;s answers aloud, without your name. Other learners
+          never see your words.
         </dd>
       </div>
     </dl>
