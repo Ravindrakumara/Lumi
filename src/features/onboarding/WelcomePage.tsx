@@ -68,7 +68,7 @@ function Welcome({ profile }: { profile: Profile }) {
   const screens: Record<Screen, ReactNode> = {
     hello: (
       <>
-        <h1>Hello, I am Lumi, your English teacher</h1>
+        <h1>Hello, I am Lumi, your AI English mentor</h1>
         <p>You talk. I listen, and I help you with small tips. You can make mistakes here. Nobody laughs.</p>
         <button type="button" className="hm-go" onClick={next}>
           I am ready

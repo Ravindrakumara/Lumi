@@ -4,7 +4,7 @@ import LegalPage, { Write } from "./LegalPage";
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy" other={{ to: "/terms", name: "Terms and Conditions" }}>
-<p>Lumi is an English teacher that uses artificial intelligence (AI). Lumi belongs to CyberLeeway. In this text, &quot;we&quot; means CyberLeeway. Questions or problems? Write to <Write />. Do you want to delete your account? <a href="#delete">This is how</a>.</p>
+<p>Lumi is an English mentor that uses artificial intelligence (AI). Lumi belongs to CyberLeeway. In this text, &quot;we&quot; means CyberLeeway. Questions or problems? Write to <Write />. Do you want to delete your account? <a href="#delete">This is how</a>.</p>
 
 <h2>What we save</h2>
 <ul><li><b>Your account:</b> your name, email and password. We save the password only in a scrambled form. Nobody can read it.</li>
