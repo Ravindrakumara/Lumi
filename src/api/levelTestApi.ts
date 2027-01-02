@@ -5,10 +5,10 @@ export type ChoicePartName = "listening" | "reading";
 export interface PartState {
   attempt_id: string;
   number: number;
-  total: number;
-  question: { item: string; text: string; options: string[]; passage: string | null } | null;
-  writing: { task: string; min_words: number; text: string } | null;
-  result: { level: string; correct: number; overall: string | null; feedback: string; blank: number } | null;
+  /** read_aloud: small children hear the question and the answers too. */
+  question: { item: string; text: string; options: string[]; passage: string | null; read_aloud: boolean } | null;
+  writing: { task: string; parts: string[]; about_words: number; min_words: number; text: string } | null;
+  result: { level: string; correct: number; asked: number; overall: string | null; feedback: string; blank: number } | null;
   /** The whole time of this part and what is left of it; null without a clock. */
   seconds: number | null;
   seconds_left: number | null;
@@ -25,9 +25,27 @@ export interface PartClock {
   again: boolean;
 }
 
+export interface Skill {
+  key: "speaking" | "listening" | "reading" | "writing";
+  name: string;
+  /** null: not tested, never guessed. */
+  level: string | null;
+  day: string | null;
+  /** Listening that was only heard in the talk, not tested. */
+  from_talk: boolean;
+  why: string[];
+  /** The learner's own words. */
+  said: string | null;
+}
+
+export interface Skills {
+  skills: Skill[];
+  weakest: Skill["key"] | null;
+}
+
 export const levelTestApi = {
-  /** Latest finished levels of the reading and typing parts. */
-  skills: (): Promise<{ reading: string | null; typing: string | null }> =>
+  /** The level of each skill, why, and the weakest one. */
+  skills: (): Promise<Skills> =>
     client.get("/level-test/skills").then((r) => r.data),
 
   clock: (part: TimedPart): Promise<PartClock> => client.get(`/level-test/${part}/clock`).then((r) => r.data),

@@ -1,5 +1,5 @@
 import { client } from "./client";
-import type { LessonLevel } from "../types";
+import type { ExerciseType, LessonLevel } from "../types";
 
 // What GET /api/admin/lessons returns. Deliberately its own type rather
 // than the learner-facing LessonSummary: the two endpoints return genuinely
@@ -26,14 +26,18 @@ export interface AdminLessonSummary {
 export interface AdminLessonDetail extends AdminLessonSummary {
   examples: string[];
   key_points: string[];
-  exercises: {
-    id: string;
-    question: string;
-    choices?: string[] | null;
-    correct_answer: string;
-    alternative_answers?: string[];
-    explanation: string;
-  }[];
+  exercises: AdminQuestion[];
+}
+
+export interface AdminQuestion {
+  id: string;
+  type: ExerciseType;
+  question: string;
+  choices?: string[] | null;
+  correct_answer: string;
+  alternative_answers?: string[];
+  hint?: string | null;
+  explanation: string;
 }
 
 export interface LessonMaterialDocument {
@@ -58,7 +62,11 @@ export interface CreateLessonRequest {
   sequence?: number | string | null;
 }
 
-export type UpdateLessonRequest = Partial<Omit<CreateLessonRequest, "id">> & { is_draft?: boolean };
+export type UpdateLessonRequest = Partial<Omit<CreateLessonRequest, "id">> & {
+  is_draft?: boolean;
+  /** All questions of the lesson, in order. A new one has no id. */
+  exercises?: (Omit<AdminQuestion, "id"> & { id?: string })[];
+};
 
 export const adminLessonsApi = {
   list: (): Promise<AdminLessonSummary[]> => client.get("/admin/lessons").then((r) => r.data.lessons),

@@ -33,7 +33,7 @@ export interface PlanUser {
   joined: string;
   last_login: string | null;
   plan: Tier;
-  /** The bigger plan this learner is waiting for. */
+  /** The plan this learner is waiting for. */
   wants: string | null;
   today: Record<string, number>;
   month: Record<string, number>;
@@ -51,6 +51,9 @@ export interface PlanUser {
 
 export const plansApi = {
   person: (id: string): Promise<PlanUser> => client.get(`/admin/plans/people/${id}`).then((r) => r.data),
+
+  makeBills: (): Promise<{ generated: number; skipped_existing: number; period_start: string; period_end: string }> =>
+    client.post("/admin/invoices/generate", {}).then((r) => r.data),
 
   overview: (): Promise<PlansOverview> => client.get("/admin/plans").then((r) => r.data),
   create: (plan: PlanInput): Promise<Tier> => client.post("/admin/plans", plan).then((r) => r.data),

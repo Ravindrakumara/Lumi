@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { dailyApi } from "../../api/dailyApi";
 import { lessonsApi } from "../../api/lessonsApi";
 import type { Practice } from "../../api/practiceApi";
+import { subscriptionApi } from "../../api/subscriptionApi";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { useToday } from "../../hooks/useToday";
 import type { Lanterns } from "./RoadScene";
@@ -58,6 +59,8 @@ export default function HomePage() {
   const { practice, lesson, steps, done, ended, finished, minutes, go, goOn } = useToday(openTalk);
   const { data: lessons, isError } = useQuery({ queryKey: ["lessons", "all"], queryFn: () => lessonsApi.list() });
   const { data: weekly } = useQuery({ queryKey: ["weekly"], queryFn: dailyApi.weekly, staleTime: Infinity });
+  const { data: subscription } = useQuery({ queryKey: ["subscription"], queryFn: subscriptionApi.getMine });
+  const trialLeft = subscription?.trial_days_left ?? 0;
   const levelIsDone = Boolean(lessons) && !lesson;
 
   return (
@@ -131,6 +134,26 @@ export default function HomePage() {
           </Link>
         </section>
       ) : null}
+
+      {trialLeft ? (
+        <section className="hm-panel">
+          <h2>
+            {trialLeft === 1 ? "The last day of your trial" : `${trialLeft} days left in your trial`}
+          </h2>
+          <p className="hm-soft mb-4 mt-1">Everything in Lumi is open for you. After it you go on with the free plan, and you keep all you did.</p>
+          <Link to="/choose-plan" className="hm-line">
+            See the plans
+          </Link>
+        </section>
+      ) : null}
+
+      <section className="hm-panel">
+        <h2>Role play</h2>
+        <p className="hm-soft mb-4 mt-1">Practise a real situation. Lumi plays the other person.</p>
+        <Link to="/role-play" className="hm-go">
+          Choose a situation
+        </Link>
+      </section>
 
       {practice ? (
         <section className="hm-panel">

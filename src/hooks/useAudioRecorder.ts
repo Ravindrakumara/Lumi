@@ -8,10 +8,7 @@ interface UseAudioRecorderOptions {
   silenceMs?: number;
 }
 
-/** Records real audio via MediaRecorder (for uploading to the backend,
- * e.g. /api/analysis/pronunciation) - a different capture path from
- * useSpeechInput, which only gets browser-transcribed text, never the
- * raw audio itself. */
+/** Records real audio via MediaRecorder, for uploading to the backend. */
 export function useAudioRecorder({ onError, onSilence, silenceMs }: UseAudioRecorderOptions = {}) {
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);

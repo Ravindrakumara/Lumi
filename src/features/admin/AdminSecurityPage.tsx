@@ -2,18 +2,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { securityApi } from "../../api/securityApi";
 import { totpApi } from "../../api/totpApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Card from "../../components/atoms/Card";
 import Spinner from "../../components/atoms/Spinner";
 import TotpCodeForm from "../../components/molecules/TotpCodeForm";
+import { useAuthStore } from "../../store/authStore";
+import SafetyRules from "./SafetyRules";
 import type { TotpSetupResponse } from "../../types";
+
+const when = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 type ApiError = AxiosError<{ detail: string }>;
 
 export default function AdminSecurityPage() {
   const queryClient = useQueryClient();
+  const role = useAuthStore((s) => s.user?.admin_role);
+  const isOwner = role === "root_admin";
   const [enrollment, setEnrollment] = useState<TotpSetupResponse | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [showDisableForm, setShowDisableForm] = useState(false);
@@ -120,6 +127,54 @@ export default function AdminSecurityPage() {
           </div>
         ) : null}
       </Card>
+
+      {isOwner || role === "it_admin" ? <SafetyRules /> : null}
+      {isOwner ? <SecurityEvents /> : null}
     </div>
+  );
+}
+
+/** What Lumi refused: for the owner only. */
+function SecurityEvents() {
+  const { data, isError } = useQuery({ queryKey: ["admin", "security", "events"], queryFn: securityApi.events });
+  return (
+    <Card>
+      <p className="text-sm font-semibold text-slate-800 dark:text-ink-100">What Lumi stopped in the last 7 days</p>
+      {isError ? (
+        <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">
+          This could not be loaded. Please open this page again.
+        </p>
+      ) : !data ? (
+        <Spinner />
+      ) : (
+        <>
+          <ul className="mt-2 text-sm text-slate-700 dark:text-ink-300">
+            {data.week.map(({ what, count }) => (
+              <li key={what} className="flex justify-between gap-4 border-t border-slate-100 py-2 dark:border-ink-800">
+                {what} <b>{count}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="mb-1 mt-4 text-sm font-semibold text-slate-800 dark:text-ink-100">The newest</p>
+          {data.events.length ? (
+            <ul className="max-h-96 overflow-y-auto text-sm text-slate-700 dark:text-ink-300">
+              {data.events.map((event) => (
+                <li key={event.id} className="border-t border-slate-100 py-2 dark:border-ink-800">
+                  {event.what}
+                  <span className="block break-all text-slate-600 dark:text-ink-400">
+                    {[when(event.at), event.email, event.address].filter(Boolean).join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600 dark:text-ink-400">Nothing was stopped.</p>
+          )}
+          <p className="mt-3 text-sm text-slate-600 dark:text-ink-400">
+            Kept for 30 days. Many at once send you an email. Passwords and learners' words are never kept here.
+          </p>
+        </>
+      )}
+    </Card>
   );
 }

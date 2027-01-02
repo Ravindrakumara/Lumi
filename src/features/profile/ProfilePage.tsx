@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { accountApi } from "../../api/accountApi";
+import { myDataApi } from "../../api/myDataApi";
 import { profileApi } from "../../api/profileApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -9,16 +10,18 @@ import PageHeader from "../../components/atoms/PageHeader";
 import Select from "../../components/atoms/Select";
 import Spinner from "../../components/atoms/Spinner";
 import ConfirmDialog from "../../components/organisms/ConfirmDialog";
+import BirthDateField from "../../components/molecules/BirthDateField";
 import FormField from "../../components/molecules/FormField";
 import PillMultiSelect from "../../components/molecules/PillMultiSelect";
+import WhatWeSave from "../../components/molecules/WhatWeSave";
 import VoiceSelector, { useVoices } from "../../components/molecules/VoiceSelector";
 import { GENDER_OPTIONS, GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
 import { useAuth } from "../../hooks/useAuth";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import type { Gender } from "../../types";
+import { problemOf } from "../../utils/problem";
 
-const MIN_AGE = 5;
-const MAX_AGE = 120;
+const longDay = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 const ABOUT_FIELDS = [
   ["occupation", "Work or study"],
@@ -44,21 +47,21 @@ export default function ProfilePage() {
   const { data: programs } = useQuery({ queryKey: ["programs"], queryFn: profileApi.listPrograms });
 
   const [isEditing, setIsEditing] = useState(false);
-  const [age, setAge] = useState("");
+  const [born, setBorn] = useState("");
   const [nativeLanguage, setNativeLanguage] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
   const [voice, setVoice] = useState("");
   const [programId, setProgramId] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [about, setAbout] = useState({ occupation: "", interests: "", learning_aim: "" });
-  const [ageError, setAgeError] = useState("");
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
 
   function startEditing() {
     if (!profile) return;
-    setAge(profile.age != null ? String(profile.age) : "");
+    setBorn(profile.birth_date ?? "");
+    saveMutation.reset();
     setNativeLanguage(profile.native_language || "");
     setGender(profile.gender ?? "");
     setVoice(profile.preferred_voice);
@@ -69,11 +72,12 @@ export default function ProfilePage() {
       interests: profile.interests || "",
       learning_aim: profile.learning_aim || "",
     });
-    setAgeError("");
     setIsEditing(true);
   }
 
   const saveMutation = useSaveProfile();
+  const { data: notice } = useQuery({ queryKey: ["my-data", "notice"], queryFn: myDataApi.notice, staleTime: Infinity });
+  const download = useMutation({ mutationFn: myDataApi.download });
 
   const deleteMutation = useMutation({
     mutationFn: accountApi.scheduleDeletion,
@@ -85,17 +89,9 @@ export default function ProfilePage() {
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (age) {
-      const value = Number(age);
-      if (!Number.isInteger(value) || value < MIN_AGE || value > MAX_AGE) {
-        setAgeError(`Please enter an age between ${MIN_AGE} and ${MAX_AGE}.`);
-        return;
-      }
-    }
-    setAgeError("");
     saveMutation.mutate(
       {
-        age: age ? Number(age) : undefined,
+        birth_date: born && born !== profile?.birth_date ? born : undefined,
         gender: gender || undefined,
         native_language: nativeLanguage || undefined,
         preferred_voice: voice || undefined,
@@ -142,18 +138,21 @@ export default function ProfilePage() {
           onSubmit={handleSave}
           className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900 dark:shadow-none"
         >
-          <FormField
-            label="Age"
-            type="number"
-            min={MIN_AGE}
-            max={MAX_AGE}
-            value={age}
-            onChange={(e) => {
-              setAge(e.target.value);
-              if (ageError) setAgeError("");
-            }}
-            error={ageError}
-          />
+          <div>
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-ink-100">Birth date</span>
+            {profile.birth_date_locked ? (
+              <p className="text-sm text-slate-600 dark:text-ink-300">
+                {longDay(profile.birth_date!)}. You have corrected it before. Please ask the Lumi team if it is still wrong.
+              </p>
+            ) : (
+              <>
+                <BirthDateField id="profile-birth" value={born} onChange={setBorn} />
+                <p className="mt-1.5 text-sm text-slate-600 dark:text-ink-400">
+                  {profile.birth_date ? "You can correct it one time." : "Your questions and the safety rules fit your age."}
+                </p>
+              </>
+            )}
+          </div>
           <Select
             label="Gender"
             value={gender}
@@ -187,7 +186,7 @@ export default function ProfilePage() {
           </div>
           {saveMutation.isError ? (
             <p role="alert" className="text-sm font-bold text-red-600 dark:text-red-300">
-              Your changes were not saved. Please try again.
+              {problemOf(saveMutation.error)}
             </p>
           ) : null}
           <div className="flex justify-end gap-2 pt-2">
@@ -201,9 +200,21 @@ export default function ProfilePage() {
         </form>
       ) : (
         <>
+          {profile.suggested_program ? (
+            <Card>
+              <p className="mb-1 font-semibold text-slate-800 dark:text-ink-100">You are older now. Is another program right for you?</p>
+              <p className="mb-3 text-sm text-slate-600 dark:text-ink-300">
+                {profile.suggested_program.name}: {profile.suggested_program.goal}. You choose. Nothing changes by itself.
+              </p>
+              <Button loading={saveMutation.isPending} onClick={() => saveMutation.mutate({ program_id: profile.suggested_program!.id })}>
+                Change to {profile.suggested_program.name}
+              </Button>
+            </Card>
+          ) : null}
           <Card>
             <InfoRow label="Name" value={displayName || "—"} />
             <InfoRow label="Email" value={user?.email || "—"} />
+            <InfoRow label="Birth date" value={profile.birth_date ? longDay(profile.birth_date) : "Not set"} />
             <InfoRow label="Age" value={profile.age != null ? String(profile.age) : "Not set"} />
             <InfoRow
               label="Gender"
@@ -246,8 +257,8 @@ export default function ProfilePage() {
             {(
               [
                 ["Exercises", profile.total_exercises_completed],
-                ["Sessions", profile.total_sessions],
-                ["Hours", profile.total_learning_hours.toFixed(1)],
+                ["Days", profile.total_sessions],
+                ["Hours of talk", profile.total_learning_hours.toFixed(1)],
               ] as [string, string | number][]
             ).map(([label, value]) => (
               <div
@@ -261,6 +272,19 @@ export default function ProfilePage() {
               </div>
             ))}
           </div>
+
+          <Card>
+            <p className="mb-3 text-sm font-semibold text-slate-800 dark:text-ink-100">Your data</p>
+            <div className="mb-4 text-slate-700 dark:text-ink-100">{notice ? <WhatWeSave keepDays={notice.keep_days} /> : null}</div>
+            <Button variant="secondary" loading={download.isPending} onClick={() => download.mutate()}>
+              Download my data
+            </Button>
+            {download.isError ? (
+              <p role="alert" className="mt-2 text-sm font-bold text-red-600 dark:text-red-300">
+                The download did not work. Please try again.
+              </p>
+            ) : null}
+          </Card>
 
           <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-500/20 dark:bg-red-500/5">
             <p className="mb-1 text-sm font-semibold text-red-800 dark:text-red-400">Danger zone</p>

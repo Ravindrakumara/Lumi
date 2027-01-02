@@ -1,11 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { plansApi } from "../../api/plansApi";
+import { profileApi } from "../../api/profileApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Spinner from "../../components/atoms/Spinner";
+import BirthDateField from "../../components/molecules/BirthDateField";
+import { useAuthStore } from "../../store/authStore";
 import { price } from "../../utils/plans";
+import { problemOf } from "../../utils/problem";
 import { formatCents, invoiceStatusLabel, invoiceStatusTone } from "../invoices/format";
 import InvoicePreviewDialog from "../invoices/InvoicePreviewDialog";
 import DeleteUserDialog from "./DeleteUserDialog";
@@ -19,11 +23,42 @@ const cell = "border-t border-slate-200 px-3 py-2.5 text-left dark:border-ink-70
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const month = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
+/** The old date is not shown: only the learner may see it. */
+function BirthDate({ userId }: { userId: string }) {
+  const [born, setBorn] = useState("");
+  const save = useMutation({ mutationFn: () => profileApi.setBirthDate(userId, born) });
+  return (
+    <section className={panel}>
+      <h3 className={title}>Birth date</h3>
+      <p className={`mb-3 mt-1 ${soft}`}>
+        A learner can correct it one time. Change it here when they ask you again. The safety rules follow the new date at once. You do not see the
+        date of today, because it is private.
+      </p>
+      <div className="flex max-w-lg flex-wrap items-end gap-3">
+        <BirthDateField id="admin-birth" value="" onChange={setBorn} />
+        <Button disabled={!born} loading={save.isPending} onClick={() => save.mutate()}>
+          Save the new date
+        </Button>
+      </div>
+      {save.isSuccess ? (
+        <p role="status" className="mt-2 text-sm font-medium text-slate-900 dark:text-ink-100">
+          The new birth date is saved.
+        </p>
+      ) : save.isError ? (
+        <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">
+          {problemOf(save.error)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 /** One learner: the plan they pay for, their bills, and what they cost. */
 export default function AdminUserPage() {
   const { userId = "" } = useParams();
   const navigate = useNavigate();
-  const { data: user, isError } = useQuery({ queryKey: ["admin", "person", userId], queryFn: () => plansApi.person(userId) });
+  const isOwner = useAuthStore((s) => s.user?.admin_role === "root_admin");
+  const { data: user, isError, refetch } = useQuery({ queryKey: ["admin", "person", userId], queryFn: () => plansApi.person(userId) });
   const [open, setOpen] = useState<"plan" | "delete" | null>(null);
   const [bill, setBill] = useState<string | null>(null);
 
@@ -127,6 +162,8 @@ export default function AdminUserPage() {
         )}
       </section>
 
+      {isOwner && !user.is_admin ? <BirthDate userId={user.id} /> : null}
+
       <section className={panel}>
         <h3 className={title}>Bills</h3>
         {user.bills.length ? (
@@ -157,7 +194,7 @@ export default function AdminUserPage() {
         )}
       </section>
 
-      <InvoicePreviewDialog invoiceId={bill} onClose={() => setBill(null)} readOnly />
+      <InvoicePreviewDialog invoiceId={bill} onClose={() => setBill(null)} onPaid={isOwner ? () => void refetch() : undefined} />
       <ManageSubscriptionDialog userId={open === "plan" ? user.id : null} userLabel={`${user.name} (${user.email})`} onClose={() => setOpen(null)} />
       {open === "delete" ? (
         <DeleteUserDialog user={user} onClose={() => setOpen(null)} onDeleted={() => navigate("/admin/users", { replace: true })} />

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useRoutes } from "react-router-dom";
+import CookieAsk from "./components/organisms/CookieAsk";
 import LoginNotice from "./components/organisms/LoginNotice";
 import { useDayTime } from "./hooks/useDayTime";
 import { routes } from "./routes/routes";
@@ -24,6 +25,7 @@ export default function App() {
     <>
       <LoginNotice />
       {page}
+      <CookieAsk />
     </>
   );
 }

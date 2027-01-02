@@ -152,7 +152,7 @@ export function createWorld(box,{level=()=>0}={}){
     const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;const side=new THREE.MeshStandardMaterial({color:wood,roughness:1});
     const post=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,1.7,10),side),board=new THREE.Mesh(new THREE.BoxGeometry(1.15,.36,.05),[side,side,side,side,new THREE.MeshStandardMaterial({map,roughness:.9}),side]);
     post.position.y=.7;board.position.set(0,1.32,.07);g.add(post,board);g.traverse(o=>o.castShadow=true);g.position.set(x,heightAt(x,z),z);g.rotation.y=turn;near.add(g)};
-  const STOPS=[[0,"Talk"],[-62,"Read"],[-112,"Write"],[MZ,"Level"]];
+  const STOPS=[[0,"Talk"],[-62,"Listen"],[-112,"Write"],[MZ,"Level"]];
   const spot=i=>i===3?V(MX,0,MZ+1):V(trail(STOPS[i][0]),0,STOPS[i][0]);
   const green=[lin(0x5f8a2c),lin(0x7da23a),lin(0x4b7526),lin(0xa9a050)],petals=[lin(0xffffff),lin(0xffd23f),lin(0x8a5be0),lin(0x6a3fc8),lin(0xf4f0ff)];
   let ground=null,solid=[];

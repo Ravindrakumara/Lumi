@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { useEffect, useRef } from "react";
 import { chatApi } from "../api/chatApi";
 import { useChatStore } from "../store/chatStore";
@@ -54,8 +55,8 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
   });
 
   const sendMutation = useMutation({
-    mutationFn: ({ text, spoken }: { text: string; spoken: boolean }) =>
-      chatApi.send(text, sessionId, undefined, spoken),
+    mutationFn: ({ text, spoken, unsure }: { text: string; spoken: boolean; unsure?: string[] }) =>
+      chatApi.send(text, sessionId, undefined, spoken, unsure),
     onSuccess: async ({ response: responseText, correction }) => {
       // Stored as the model's raw Markdown - ChatBubble escapes and
       // renders it, so nothing here needs to pre-mangle line breaks.
@@ -75,7 +76,9 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
       // A 429 carries the real "daily limit reached" message in the body -
       // show that instead of a generic failure message.
       const isQuota = usedUp(err);
-      const text = isQuota ? `🔒 ${isQuota}` : "Sorry, something went wrong. Please try again.";
+      // A role play that the plan does not have any more says so itself.
+      const closed = isAxiosError(err) && [403, 404].includes(err.response?.status ?? 0) ? err.response?.data?.detail : null;
+      const text = isQuota ? `🔒 ${isQuota}` : typeof closed === "string" ? closed : "Sorry, something went wrong. Please try again.";
       addMessage({ role: "assistant", text });
       if (isQuota) {
         setQuotaExceeded(true);
@@ -86,19 +89,19 @@ export function useChatSession({ onQuotaExceeded, shouldSpeak }: UseChatSessionO
     },
   });
 
-  function send(text: string, spoken = false) {
+  function send(text: string, spoken = false, unsure?: string[]) {
     if (!text.trim() || sendMutation.isPending) return;
     addMessage({ role: "user", text });
-    sendMutation.mutate({ text, spoken });
+    sendMutation.mutate({ text, spoken, unsure });
   }
 
   /** Same send as typed chat, but resolves only once the reply has been
    * fully spoken - what the hands-free voice loop awaits between turns. */
-  function sendAndWaitForReply(text: string): Promise<void> {
+  function sendAndWaitForReply(text: string, unsure?: string[]): Promise<void> {
     return new Promise((resolve) => {
       turnCompleteResolverRef.current = resolve;
       // Only the hands-free voice loop waits for a reply.
-      send(text, true);
+      send(text, true, unsure);
     });
   }
 

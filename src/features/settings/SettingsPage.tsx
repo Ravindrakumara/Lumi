@@ -11,6 +11,9 @@ import ProgressBar from "../../components/molecules/ProgressBar";
 import ChangePassword from "./ChangePassword";
 import MessageChoices from "./MessageChoices";
 import VoiceSelector from "../../components/molecules/VoiceSelector";
+import { LegalLinks } from "../legal/LegalPage";
+import { ADS_FROM } from "../legal/version";
+import { useCookieStore } from "../../store/cookieStore";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { type ColourMode, useSettingsStore } from "../../store/settingsStore";
 
@@ -23,10 +26,18 @@ const MUSIC: ["on" | "off", string][] = [
   ["on", "On"],
   ["off", "Off"],
 ];
+const COOKIES: ["yes" | "no", string][] = [
+  ["yes", "Yes"],
+  ["no", "No"],
+];
 const GOALS: ["5" | "10" | "15", string][] = [
   ["5", "5 minutes"],
   ["10", "10 minutes"],
   ["15", "15 minutes"],
+];
+const CORRECTIONS: ["talk" | "card", string][] = [
+  ["talk", "Say it in the talk"],
+  ["card", "Only show the card"],
 ];
 const WALKERS: ["girl" | "boy", string][] = [
   ["girl", "Girl"],
@@ -86,6 +97,7 @@ export default function SettingsPage() {
   });
 
   const { data: profile } = useMyProfile();
+  const cookies = useCookieStore();
 
   // A choice shows at once, while it is still being saved.
   const save = useSaveProfile();
@@ -168,6 +180,25 @@ export default function SettingsPage() {
       </Card>
 
       <Card padding="lg">
+        {subscription?.features.find((f) => f.key === "talk_corrections")?.open === false ? (
+          <>
+            <p className="text-[15px] font-bold text-ink-900 dark:text-ink-100">When you make a mistake</p>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-ink-400">
+              Lumi shows the better sentence on a card under your words. In a bigger plan she also says it while you talk, and why.
+            </p>
+          </>
+        ) : (
+          <Choice
+            title="When you make a mistake"
+            text="Lumi can say the better sentence while you talk, and why. Or she only shows it on a card under your words."
+            options={CORRECTIONS}
+            value={chosen.corrections ?? "talk"}
+            onChange={(corrections) => save.mutate({ corrections })}
+          />
+        )}
+      </Card>
+
+      <Card padding="lg">
         <MessageChoices profile={profile} />
       </Card>
 
@@ -204,6 +235,23 @@ export default function SettingsPage() {
 
       <Card padding="lg">
         <ChangePassword />
+      </Card>
+
+      <Card padding="lg">
+        {(profile?.age ?? 0) >= ADS_FROM ? (
+          <Choice
+            title="Cookies of Google"
+            text="They count visits and choose ads. Lumi works the same if you say no."
+            options={COOKIES}
+            value={cookies.answer}
+            onChange={cookies.say}
+          />
+        ) : (
+          <p className="text-[15px] font-bold text-ink-900 dark:text-ink-100">Your data and our rules</p>
+        )}
+        <p className="mt-4 text-sm text-slate-600 dark:text-ink-400">
+          Read the <LegalLinks />.
+        </p>
       </Card>
     </div>
   );

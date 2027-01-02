@@ -18,14 +18,9 @@ export interface Exercise {
   question: string;
   context?: string | null;
   choices?: string[] | null;
-  blank_words?: string[] | null;
-  audio_file?: string | null;
-  correct_answer?: string | null;
-  alternative_answers: string[];
   points: number;
   difficulty: number;
   hint?: string | null;
-  explanation: string;
 }
 
 // Summary shape returned by GET /api/lessons (not the full lesson detail).
@@ -58,6 +53,8 @@ export interface LessonDetail extends Omit<LessonSummary, "exercise_count"> {
   key_points: string[];
   exercises: Exercise[];
   prerequisites: string[];
+  /** Why there are no speaking questions in this plan, or null. */
+  speaking_closed: string | null;
 }
 
 export interface LessonProgress {
@@ -101,9 +98,13 @@ export interface ProgressResponse {
 
 export interface ExerciseResult {
   success: boolean;
-  is_correct: boolean;
+  /** Null: the learner could not speak now. */
+  is_correct: boolean | null;
   score: number;
   feedback: string;
+  /** Only told after the learner has answered. */
+  correct_answer?: string | null;
+  explanation?: string;
 }
 
 export interface VocabularyWord {
@@ -212,7 +213,16 @@ export interface Profile {
   user_id: string;
   first_name: string | null;
   last_name: string | null;
+  /** Worked out by the server, today, from the birth date. */
   age: number | null;
+  /** "2014-05-31". Only the learner gets it. */
+  birth_date: string | null;
+  /** Corrected once already: only the Lumi team can change it now. */
+  birth_date_locked: boolean;
+  /** Asked before anything else: see features/legal/FirstThings.tsx. */
+  needs: ("birth_date" | "terms" | "parent")[];
+  /** After a birthday: a program that fits better. Lumi only suggests it. */
+  suggested_program: Program | null;
   native_language: string | null;
   program: Program;
   learning_goals: string[];
@@ -223,6 +233,8 @@ export interface Profile {
   timezone: string;
   onboarding_completed: boolean;
   daily_talk_minutes: number;
+  /** "talk": Lumi says the better sentence. "card": it is only shown. */
+  corrections: "talk" | "card";
   email_messages: boolean;
   phone_messages: boolean;
   /** Their own time, for example "18:00". */
@@ -244,7 +256,10 @@ export interface ProfileUpdateRequest {
   learning_aim?: string;
   first_name?: string;
   last_name?: string;
-  age?: number;
+  birth_date?: string;
+  /** The version the learner read. */
+  agreed_terms?: string;
+  parent_agrees?: true;
   native_language?: string;
   program_id?: string;
   learning_goals?: string[];
@@ -253,6 +268,7 @@ export interface ProfileUpdateRequest {
   preferred_voice?: string;
   timezone?: string;
   daily_talk_minutes?: number;
+  corrections?: "talk" | "card";
   email_messages?: boolean;
   phone_messages?: boolean;
   reminder_time?: string;
@@ -262,6 +278,8 @@ export interface ProfileUpdateRequest {
 // --- Subscription (see web/subscription_routes.py) ---------------------
 
 /** An empty limit means no limit. */
+export type FeatureKey = "talk_corrections" | "lesson_speaking" | "role_play" | "growth";
+
 export interface PlanInput {
   name: string;
   monthly_price_cents: number;
@@ -273,6 +291,9 @@ export interface PlanInput {
   paper_tokens: number | null;
   pronunciation_tries: number | null;
   voice_minutes: number | null;
+  features: FeatureKey[];
+  /** Only the plan "trial" has it. */
+  trial_days: number | null;
 }
 
 export interface Tier extends PlanInput {
@@ -289,6 +310,11 @@ export interface ServiceUse {
 
 export interface Subscription {
   tier: Tier;
+  features: { key: FeatureKey; name: string; open: boolean }[];
+  /** 0: no trial, or it is over. */
+  trial_days_left: number;
+  /** Smaller than the plan of this learner: only the platform owner can allow these. */
+  lower_tier_ids: string[];
   services: ServiceUse[];
   plan_selected: boolean;
   upgrade_requested: boolean;
@@ -341,6 +367,14 @@ export interface AcousticFeatures {
 export interface AssessmentTurn {
   role: "assistant" | "user";
   text: string;
+  task?: TalkTask | null;
+}
+
+/** What the learner does now: describe a picture, or talk alone. */
+export interface TalkTask {
+  kind: "picture" | "topic";
+  id: number;
+  picture: string | null;
 }
 
 export interface AssessmentSessionState {
@@ -364,6 +398,8 @@ export interface AssessmentResult {
   fluency_hesitation: DimensionScore;
   pronunciation: DimensionScore;
   listening?: DimensionScore | null;
+  /** What they said about the picture; empty without one. */
+  picture: string;
   low_confidence: boolean;
   capped_at_max: boolean;
 }
@@ -372,5 +408,6 @@ export interface AssessmentRespondResponse {
   session_id: string;
   reply: string;
   completed: boolean;
+  task: TalkTask | null;
   result: AssessmentResult | null;
 }

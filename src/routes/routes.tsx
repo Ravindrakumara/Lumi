@@ -18,6 +18,7 @@ import AdminContentUploadPage from "../features/admin/AdminContentUploadPage";
 import AdminUsersPage from "../features/admin/AdminUsersPage";
 import AdminUserPage from "../features/admin/AdminUserPage";
 import AdminLessonsPage from "../features/admin/AdminLessonsPage";
+import AdminLevelTestPage from "../features/admin/AdminLevelTestPage";
 import AdminMessagesPage from "../features/admin/AdminMessagesPage";
 import AdminMusicPage from "../features/admin/AdminMusicPage";
 import AdminPlansPage from "../features/admin/AdminPlansPage";
@@ -36,6 +37,11 @@ import InvoicesPage from "../features/invoices/InvoicesPage";
 import ProfilePage from "../features/profile/ProfilePage";
 import LanternPage from "../features/pronunciation/LanternPage";
 import TwisterPage from "../features/pronunciation/TwisterPage";
+import PrivacyPage from "../features/legal/PrivacyPage";
+import TermsPage from "../features/legal/TermsPage";
+import NotFoundPage from "../features/NotFoundPage";
+import RolePlayPage from "../features/roleplay/RolePlayPage";
+import RolePlayResultPage from "../features/roleplay/RolePlayResultPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 export const routes: RouteObject[] = [
@@ -43,6 +49,9 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <LearnerLoginPage /> },
   { path: "/forgot", element: <NewPasswordPage /> },
   { path: "/reset", element: <NewPasswordPage /> },
+  { path: "/welcome", element: <NewPasswordPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
+  { path: "/terms", element: <TermsPage /> },
   { path: "/admin/login", element: <AdminLoginPage /> },
 
   {
@@ -96,6 +105,8 @@ export const routes: RouteObject[] = [
       { path: "lessons", element: <LessonsPage /> },
       { path: "pronunciation", element: <LanternPage /> },
       { path: "twisters", element: <TwisterPage /> },
+      { path: "role-play", element: <RolePlayPage /> },
+      { path: "role-play/:sessionId", element: <RolePlayResultPage /> },
       { path: "lessons/:lessonId", element: <LessonWorkbenchPage /> },
       { path: "progress", element: <ProgressPage /> },
       { path: "vocabulary", element: <VocabularyPage /> },
@@ -119,6 +130,7 @@ export const routes: RouteObject[] = [
       { path: "users", element: <AdminUsersPage /> },
       { path: "users/:userId", element: <AdminUserPage /> },
       { path: "lessons", element: <AdminLessonsPage /> },
+      { path: "level-test", element: <AdminLevelTestPage /> },
       { path: "pronunciation", element: <AdminPronunciationPage /> },
       { path: "plans", element: <AdminPlansPage /> },
       { path: "messages", element: <AdminMessagesPage /> },
@@ -128,4 +140,6 @@ export const routes: RouteObject[] = [
       { path: "accounts", element: <AdminAccountsPage /> },
     ],
   },
+
+  { path: "*", element: <NotFoundPage /> },
 ];

@@ -8,6 +8,7 @@ import AdminDataTable, { type Column } from "../../components/organisms/AdminDat
 import CreateLessonDialog from "./CreateLessonDialog";
 import EditLessonDialog from "./EditLessonDialog";
 import LessonMaterialDialog from "./LessonMaterialDialog";
+import LessonQuestionsDialog from "./LessonQuestionsDialog";
 import ReadLessonDialog from "./ReadLessonDialog";
 
 export default function AdminLessonsPage() {
@@ -16,6 +17,7 @@ export default function AdminLessonsPage() {
   const [materialLesson, setMaterialLesson] = useState<AdminLessonSummary | null>(null);
   const [editLesson, setEditLesson] = useState<AdminLessonSummary | null>(null);
 
+  const [questionsOf, setQuestionsOf] = useState<string | null>(null);
   const [readLesson, setReadLesson] = useState<string | null>(null);
 
   const { data: lessons, isLoading } = useQuery({
@@ -80,6 +82,9 @@ export default function AdminLessonsPage() {
           <Button variant="secondary" onClick={() => setEditLesson(row)}>
             Edit
           </Button>
+          <Button variant="secondary" onClick={() => setQuestionsOf(row.id)}>
+            Questions
+          </Button>
           <Button variant="secondary" onClick={() => setMaterialLesson(row)}>
             Manage material
           </Button>
@@ -121,6 +126,7 @@ export default function AdminLessonsPage() {
       )}
 
       <CreateLessonDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      <LessonQuestionsDialog lessonId={questionsOf} onClose={() => setQuestionsOf(null)} />
       <ReadLessonDialog lessonId={readLesson} onClose={() => setReadLesson(null)} />
       <EditLessonDialog lesson={editLesson} onClose={() => setEditLesson(null)} />
       <LessonMaterialDialog

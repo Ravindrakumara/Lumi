@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useAutofilled } from "../../hooks/useAutofilled";
 import Button, { type ButtonVariant } from "../atoms/Button";
 import FormField from "../molecules/FormField";
 import GoogleSignInButton from "./GoogleSignInButton";
@@ -13,6 +14,9 @@ interface AuthFormProps {
   onOAuthSuccess?: () => void;
   onOAuthTotpRequired?: (pendingToken: string) => void;
   pending?: boolean;
+  /** "I'm not a robot", after a few wrong passwords. */
+  captcha?: ReactNode;
+  waiting?: boolean;
   error?: string;
 }
 
@@ -25,11 +29,15 @@ export default function AuthForm({
   onOAuthSuccess,
   onOAuthTotpRequired,
   pending,
+  captcha,
+  waiting,
   error,
 }: AuthFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [oauthError, setOauthError] = useState("");
+  const { autofilled, onAnimationStart } = useAutofilled();
+  const empty = !autofilled && (!email || !password);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,7 +45,7 @@ export default function AuthForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow-lg dark:bg-ink-900">
+    <form onSubmit={handleSubmit} onAnimationStart={onAnimationStart} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow-lg dark:bg-ink-900">
       <h1 className="text-xl font-bold text-slate-900 dark:text-ink-100">{title}</h1>
 
       <FormField
@@ -53,12 +61,12 @@ export default function AuthForm({
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         required
-        minLength={6}
       />
 
+      {captcha}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <Button type="submit" variant={tone} loading={pending} className="w-full">
+      <Button type="submit" variant={tone} loading={pending} disabled={waiting || empty} className="w-full">
         Log in
       </Button>
 

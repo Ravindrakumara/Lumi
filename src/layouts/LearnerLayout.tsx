@@ -16,6 +16,7 @@ import LevelLine from "../features/home/LevelLine";
 import { useSteps } from "../features/home/SmallStep";
 import RoadScene, { type Lanterns } from "../features/home/RoadScene";
 import TalkBox from "../features/home/TalkBox";
+import { FirstThingsPage } from "../features/legal/FirstThings";
 import { useRestMusic } from "../features/music/useRestMusic";
 import { useAuth } from "../hooks/useAuth";
 import { useDayTime } from "../hooks/useDayTime";
@@ -27,7 +28,7 @@ import "../features/home/home.css";
 
 /** `also` lists the pages that are reached from this menu item. */
 const MENU: { to: string; label: string; also: string[]; icon: ReactNode }[] = [
-  { to: "/", label: "Home", also: ["/daily", "/weekly"], icon: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" /> },
+  { to: "/", label: "Home", also: ["/daily", "/weekly", "/role-play"], icon: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" /> },
   {
     to: "/lessons",
     label: "Lessons",
@@ -157,6 +158,7 @@ export default function LearnerLayout() {
     );
   }
   if (profile && !profile.onboarding_completed) return <Navigate to="/onboarding" replace />;
+  if (profile?.needs.length) return <FirstThingsPage profile={profile} />;
   if (profile && !profile.cefr_level) return <Navigate to="/assessment" replace />;
 
   const mine = (lessons ?? []).filter((l) => l.cefr_level === level && l.exercise_count > 0);

@@ -5,6 +5,7 @@ import { subscriptionApi } from "../../api/subscriptionApi";
 import Button from "../../components/atoms/Button";
 import Select from "../../components/atoms/Select";
 import Spinner from "../../components/atoms/Spinner";
+import { problemOf } from "../../utils/problem";
 
 interface ManageSubscriptionDialogProps {
   userId: string | null;
@@ -24,10 +25,10 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
 
   const { data: open } = useQuery({ queryKey: ["subscription", "tiers"], queryFn: subscriptionApi.listTiers });
   // A learner may be on a plan that is hidden now.
-  const plans = [...(open ?? []), ...(subscription && !open?.some((t) => t.id === subscription.tier.id) ? [subscription.tier] : [])];
+  const plans = [...(open ?? []), ...(subscription && subscription.tier.id !== "trial" && !open?.some((t) => t.id === subscription.tier.id) ? [subscription.tier] : [])];
 
   useEffect(() => {
-    if (subscription) setTierId(subscription.tier.id);
+    if (subscription) setTierId(subscription.tier.id === "trial" ? "free" : subscription.tier.id);
   }, [subscription]);
 
   const updateMutation = useMutation({
@@ -55,6 +56,9 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
           ) : (
             <div className="mt-4 space-y-4">
               <Select label="Plan" value={tierId} onChange={setTierId} options={plans.map((t) => ({ value: t.id, label: t.name }))} />
+              {subscription?.trial_days_left ? (
+                <p className="text-sm text-slate-700 dark:text-ink-300">In the trial, {subscription.trial_days_left} days left. After it: Free.</p>
+              ) : null}
               {subscription ? (
                 <ul className="text-sm text-slate-600 dark:text-ink-400">
                   {subscription.services.map((s) => (
@@ -66,6 +70,12 @@ export default function ManageSubscriptionDialog({ userId, userLabel, onClose }:
               ) : null}
             </div>
           )}
+
+          {updateMutation.isError ? (
+            <p role="alert" className="mt-4 text-sm font-medium text-red-700 dark:text-red-300">
+              {problemOf(updateMutation.error)}
+            </p>
+          ) : null}
 
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>

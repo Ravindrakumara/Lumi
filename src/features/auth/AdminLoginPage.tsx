@@ -3,13 +3,16 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthForm from "../../components/organisms/AuthForm";
 import TotpCodeForm from "../../components/molecules/TotpCodeForm";
-import { useAuth } from "../../hooks/useAuth";
+import { useAuth, type AuthApiError } from "../../hooks/useAuth";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import { useAuthStore } from "../../store/authStore";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
   const { login, loginPending, loginError, verifyTotp, verifyTotpPending, verifyTotpError, logout } = useAuth();
   const [roleError, setRoleError] = useState("");
+  const [robotCheck, setRobotCheck] = useState(false);
+  const captcha = useCaptcha(robotCheck);
   // Set once step one (password or Google) succeeds for an admin with
   // TOTP enabled - while this is non-null, the code-entry step renders
   // instead of the normal login form.
@@ -30,7 +33,15 @@ export default function AdminLoginPage() {
 
   async function handleLogin(values: { email: string; password: string }) {
     setRoleError("");
-    const result = await login(values);
+    let result;
+    try {
+      result = await login({ ...values, captcha: captcha.ticked });
+    } catch (problem) {
+      const answer = (problem as AuthApiError).response;
+      if (answer?.data?.captcha || answer?.status === 400) setRobotCheck(true);
+      captcha.again();
+      return; // shown above the button
+    }
     if ("totp_required" in result) {
       setPendingToken(result.totp_pending_token);
       return;
@@ -72,6 +83,8 @@ export default function AdminLoginPage() {
             onOAuthSuccess={handleOAuthSuccess}
             onOAuthTotpRequired={setPendingToken}
             pending={loginPending}
+            captcha={captcha.box}
+            waiting={captcha.missing}
             error={roleError || loginError?.response?.data?.detail}
           />
         )}
