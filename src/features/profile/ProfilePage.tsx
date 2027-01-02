@@ -10,6 +10,7 @@ import PageHeader from "../../components/atoms/PageHeader";
 import Select from "../../components/atoms/Select";
 import Spinner from "../../components/atoms/Spinner";
 import ConfirmDialog from "../../components/organisms/ConfirmDialog";
+import BirthDateField from "../../components/molecules/BirthDateField";
 import FormField from "../../components/molecules/FormField";
 import PillMultiSelect from "../../components/molecules/PillMultiSelect";
 import WhatWeSave from "../../components/molecules/WhatWeSave";
@@ -18,9 +19,9 @@ import { GENDER_OPTIONS, GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../con
 import { useAuth } from "../../hooks/useAuth";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import type { Gender } from "../../types";
+import { problemOf } from "../../utils/problem";
 
-const MIN_AGE = 5;
-const MAX_AGE = 120;
+const longDay = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 const ABOUT_FIELDS = [
   ["occupation", "Work or study"],
@@ -46,21 +47,21 @@ export default function ProfilePage() {
   const { data: programs } = useQuery({ queryKey: ["programs"], queryFn: profileApi.listPrograms });
 
   const [isEditing, setIsEditing] = useState(false);
-  const [age, setAge] = useState("");
+  const [born, setBorn] = useState("");
   const [nativeLanguage, setNativeLanguage] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
   const [voice, setVoice] = useState("");
   const [programId, setProgramId] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [about, setAbout] = useState({ occupation: "", interests: "", learning_aim: "" });
-  const [ageError, setAgeError] = useState("");
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
 
   function startEditing() {
     if (!profile) return;
-    setAge(profile.age != null ? String(profile.age) : "");
+    setBorn(profile.birth_date ?? "");
+    saveMutation.reset();
     setNativeLanguage(profile.native_language || "");
     setGender(profile.gender ?? "");
     setVoice(profile.preferred_voice);
@@ -71,7 +72,6 @@ export default function ProfilePage() {
       interests: profile.interests || "",
       learning_aim: profile.learning_aim || "",
     });
-    setAgeError("");
     setIsEditing(true);
   }
 
@@ -89,17 +89,9 @@ export default function ProfilePage() {
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (age) {
-      const value = Number(age);
-      if (!Number.isInteger(value) || value < MIN_AGE || value > MAX_AGE) {
-        setAgeError(`Please enter an age between ${MIN_AGE} and ${MAX_AGE}.`);
-        return;
-      }
-    }
-    setAgeError("");
     saveMutation.mutate(
       {
-        age: age ? Number(age) : undefined,
+        birth_date: born && born !== profile?.birth_date ? born : undefined,
         gender: gender || undefined,
         native_language: nativeLanguage || undefined,
         preferred_voice: voice || undefined,
@@ -146,18 +138,21 @@ export default function ProfilePage() {
           onSubmit={handleSave}
           className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900 dark:shadow-none"
         >
-          <FormField
-            label="Age"
-            type="number"
-            min={MIN_AGE}
-            max={MAX_AGE}
-            value={age}
-            onChange={(e) => {
-              setAge(e.target.value);
-              if (ageError) setAgeError("");
-            }}
-            error={ageError}
-          />
+          <div>
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-ink-100">Birth date</span>
+            {profile.birth_date_locked ? (
+              <p className="text-sm text-slate-600 dark:text-ink-300">
+                {longDay(profile.birth_date!)}. You have corrected it before. Please ask the Lumi team if it is still wrong.
+              </p>
+            ) : (
+              <>
+                <BirthDateField id="profile-birth" value={born} onChange={setBorn} />
+                <p className="mt-1.5 text-sm text-slate-600 dark:text-ink-400">
+                  {profile.birth_date ? "You can correct it one time." : "Your questions and the safety rules fit your age."}
+                </p>
+              </>
+            )}
+          </div>
           <Select
             label="Gender"
             value={gender}
@@ -191,7 +186,7 @@ export default function ProfilePage() {
           </div>
           {saveMutation.isError ? (
             <p role="alert" className="text-sm font-bold text-red-600 dark:text-red-300">
-              Your changes were not saved. Please try again.
+              {problemOf(saveMutation.error)}
             </p>
           ) : null}
           <div className="flex justify-end gap-2 pt-2">
@@ -205,9 +200,21 @@ export default function ProfilePage() {
         </form>
       ) : (
         <>
+          {profile.suggested_program ? (
+            <Card>
+              <p className="mb-1 font-semibold text-slate-800 dark:text-ink-100">You are older now. Is another program right for you?</p>
+              <p className="mb-3 text-sm text-slate-600 dark:text-ink-300">
+                {profile.suggested_program.name}: {profile.suggested_program.goal}. You choose. Nothing changes by itself.
+              </p>
+              <Button loading={saveMutation.isPending} onClick={() => saveMutation.mutate({ program_id: profile.suggested_program!.id })}>
+                Change to {profile.suggested_program.name}
+              </Button>
+            </Card>
+          ) : null}
           <Card>
             <InfoRow label="Name" value={displayName || "—"} />
             <InfoRow label="Email" value={user?.email || "—"} />
+            <InfoRow label="Birth date" value={profile.birth_date ? longDay(profile.birth_date) : "Not set"} />
             <InfoRow label="Age" value={profile.age != null ? String(profile.age) : "Not set"} />
             <InfoRow
               label="Gender"

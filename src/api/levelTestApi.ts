@@ -5,10 +5,10 @@ export type ChoicePartName = "listening" | "reading";
 export interface PartState {
   attempt_id: string;
   number: number;
-  total: number;
-  question: { item: string; text: string; options: string[]; passage: string | null } | null;
-  writing: { task: string; min_words: number; text: string } | null;
-  result: { level: string; correct: number; overall: string | null; feedback: string; blank: number } | null;
+  /** read_aloud: small children hear the question and the answers too. */
+  question: { item: string; text: string; options: string[]; passage: string | null; read_aloud: boolean } | null;
+  writing: { task: string; parts: string[]; about_words: number; min_words: number; text: string } | null;
+  result: { level: string; correct: number; asked: number; overall: string | null; feedback: string; blank: number } | null;
   /** The whole time of this part and what is left of it; null without a clock. */
   seconds: number | null;
   seconds_left: number | null;

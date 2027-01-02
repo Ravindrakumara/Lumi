@@ -8,7 +8,7 @@ export interface World {
   pick(walker: Walker | null, stage: Stage): void;
   /** Runs once the walkers on the screen are loaded (or have failed to load). */
   onReady(run: () => void): void;
-  /** Walk to a stop: 0 Talk, 1 Read, 2 Type, 3 the top. */
+  /** Walk to a stop: 0 Talk, 1 Listen and read, 2 Write, 3 the top. */
   goTo(stop: number, arrived: () => void): void;
   /** Bring the walker close and facing the learner while they talk. */
   talk(on: boolean): void;

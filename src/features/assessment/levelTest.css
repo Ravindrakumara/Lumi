@@ -35,6 +35,13 @@
 
 .lt-ball-button { width: 180px; height: 180px; margin-bottom: -16px; border-radius: 50%; flex: none; }
 
+.lt-small { width: 92px; height: 92px; margin-bottom: -6px; }
+.lt-picture { width: 100%; max-height: 46dvh; object-fit: contain; border-radius: 18px; }
+.lt-alone { width: 100%; padding: 10px 16px; border-radius: 16px; background: rgb(7 18 44 / 0.86); text-align: center; }
+.lt-alone p { margin: 8px 0 0; font-size: 0.95rem; }
+.lt-alone > i { display: block; height: 10px; border-radius: 10px; background: rgb(160 200 255 / 0.22); overflow: hidden; }
+.lt-alone > i > i { display: block; height: 100%; border-radius: 10px; background: #ffd257; transition: width 1s linear; }
+
 .lt-card, .lt-talk { width: 100%; padding: 14px 18px; border-radius: 20px; background: rgb(7 18 44 / 0.86); border: 1px solid rgb(160 200 255 / 0.34); }
 .lt-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lt-card .lt-note { background: none; }
@@ -89,6 +96,7 @@
   .lt-panel { right: 10px; bottom: 8px; max-height: calc(100dvh - 16px); }
   .lt-swap { gap: 7px; }
   .lt-ball-button { width: 74px; height: 74px; margin-bottom: -4px; }
+  .lt-picture { max-height: 60dvh; }
   .lt-say { padding: 8px 14px; font-size: 0.95rem; }
   .lt-main, .lt-second { min-height: 44px; padding: 6px 20px; }
 }

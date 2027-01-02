@@ -12,8 +12,9 @@ import WhatWeSave from "../../components/molecules/WhatWeSave";
 import { stageOf, useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
 import { useVoicePlayback } from "../../hooks/useVoicePlayback";
-import type { AcousticFeatures, AssessmentResult, AssessmentTurn } from "../../types";
-import { ReadingPart, TypingPart } from "./LaterParts";
+import type { AcousticFeatures, AssessmentResult, AssessmentTurn, TalkTask } from "../../types";
+import { BANDS } from "../../constants/cefr";
+import { ListeningPart, ReadingPart, TypingPart } from "./LaterParts";
 import "./levelTest.css";
 import LevelScene, { type Joy } from "./scene/LevelScene";
 import LightBall from "./scene/LightBall";
@@ -21,12 +22,12 @@ import type { Walker } from "./scene/world";
 import { usedUp } from "../../utils/plans";
 
 const DIMENSIONS: { key: keyof AssessmentResult; label: string }[] = [
-  { key: "vocabulary", label: "Vocabulary" },
-  { key: "sentence_complexity", label: "Sentence complexity" },
-  { key: "grammar_accuracy", label: "Grammar accuracy" },
-  { key: "fluency_hesitation", label: "Fluency & hesitation" },
-  { key: "pronunciation", label: "Pronunciation" },
-  { key: "listening", label: "Listening (understanding)" },
+  { key: "vocabulary", label: "Words" },
+  { key: "grammar_accuracy", label: "Grammar" },
+  { key: "sentence_complexity", label: "Sentences and ideas" },
+  { key: "fluency_hesitation", label: "Keeping the talk going" },
+  { key: "pronunciation", label: "Clear voice" },
+  { key: "listening", label: "Understanding my questions" },
 ];
 
 const PHASE_LABEL: Record<string, string> = {
@@ -42,7 +43,14 @@ const READ = 1;
 const TYPE = 2;
 const TOP = 3;
 
-const WALKING = ["", "Well done! Let us walk to Read.", "Well done! Let us walk to Write.", "Well done! Let us walk to the top."];
+/** Younger children talk and listen only. */
+const READS_FROM = 8;
+
+/** How long the learner may be quiet before their turn ends. */
+const QUIET_MS = { talk: 3500, picture: 5000, topic: 7000 };
+const ALONE_SECONDS = 60;
+
+const WALKING = ["", "Well done! Let us walk on, and listen.", "Well done! Let us walk to Write.", "Well done! Let us walk to the top."];
 
 const FADE_MS = 420;
 
@@ -50,6 +58,25 @@ const FADE_MS = 420;
 const TOP_SECONDS = 12;
 /** How long the "Lumi" cover takes to close (see .lt-cover). */
 const COVER_MS = 2200;
+
+/** One minute to talk alone. It only shows the time: nothing stops at the end. */
+function AloneTimer({ running }: { running: boolean }) {
+  const [spent, setSpent] = useState(0);
+  useEffect(() => {
+    if (!running || spent >= ALONE_SECONDS) return;
+    const timer = setTimeout(() => setSpent(spent + 1), 1000);
+    return () => clearTimeout(timer);
+  }, [running, spent]);
+  const left = ALONE_SECONDS - spent;
+  return (
+    <div className="lt-alone">
+      <i aria-hidden="true">
+        <i style={{ width: `${(100 * spent) / ALONE_SECONDS}%` }} />
+      </i>
+      <p>{left ? `${left} seconds. Keep talking, you can also say simple things.` : "One minute! Finish your idea, or say more."}</p>
+    </div>
+  );
+}
 
 /** Opens the dashboard by itself, unless the learner stops the clock. */
 function DashboardTimer({ onDone }: { onDone: () => void }) {
@@ -135,7 +162,7 @@ export default function AssessmentPage() {
   const [stop, setStop] = useState(TALK);
   const [reached, setReached] = useState(TALK);
   const [ready, setReady] = useState(false);
-  const [levels, setLevels] = useState<{ reading?: string; typing?: string }>({});
+  const [levels, setLevels] = useState<{ listening?: string; reading?: string; typing?: string }>({});
   const [finishing, setFinishing] = useState(false);
   const [staying, setStaying] = useState(false);
   const [joy, setJoy] = useState<Joy | null>(null);
@@ -144,6 +171,7 @@ export default function AssessmentPage() {
   // Someone who already has a level need not redo speaking to reach the other parts.
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const saveProfile = useSaveProfile();
+  const reads = profile?.age == null || profile.age >= READS_FROM;
   // A part that the learner left goes on where it was, because its clock does.
   const { data: leftAt } = useQuery({
     queryKey: ["level-test", "left-at"],
@@ -174,15 +202,18 @@ export default function AssessmentPage() {
       const session = await assessmentApi.start();
       setSessionId(session.id);
       setTranscript(session.transcript);
+      taskRef.current = session.transcript.filter((turn) => turn.role === "assistant").at(-1)?.task ?? null;
       return session;
     },
   });
 
+  const taskRef = useRef<TalkTask | null>(null);
   const respondMutation = useMutation({
     mutationFn: ({ message, acousticFeatures }: { message: string; acousticFeatures?: AcousticFeatures }) =>
       assessmentApi.respond(sessionId!, message, acousticFeatures),
     onSuccess: (data) => {
-      setTranscript((prev) => [...prev, { role: "assistant", text: data.reply }]);
+      taskRef.current = data.task;
+      setTranscript((prev) => [...prev, { role: "assistant", text: data.reply, task: data.task }]);
       if (data.completed && data.result) {
         completedRef.current = true;
         setResult(data.result);
@@ -217,7 +248,7 @@ export default function AssessmentPage() {
     // Generous on purpose: a learner being assessed pauses to think, and
     // the default cut them off mid-sentence so the engine graded half an
     // answer. See useVoiceActivityDetection for the reasoning.
-    silenceDurationMs: 3500,
+    silenceDurationMs: () => QUIET_MS[taskRef.current?.kind ?? "talk"],
     onUtterance: async (text, acousticFeatures) => {
       setVoiceError(null); // speech came through, so an earlier failure is over
       setTranscript((prev) => [...prev, { role: "user", text }]);
@@ -272,7 +303,9 @@ export default function AssessmentPage() {
   }, []);
 
   const phase = conversation.isActive ? conversation.phase : "idle";
-  const lastLumi = transcript.filter((turn) => turn.role === "assistant").at(-1)?.text;
+  const lastTurn = transcript.filter((turn) => turn.role === "assistant").at(-1);
+  const lastLumi = lastTurn?.text;
+  const task = result ? null : lastTurn?.task;
   const lastLearner = transcript.filter((turn) => turn.role === "user").at(-1)?.text;
   const typed = preferTyping || !conversation.isSupported;
   const walking = reached !== stop;
@@ -327,7 +360,7 @@ export default function AssessmentPage() {
             voice moves the walker's mouth instead (see LevelScene). */}
         <button
           type="button"
-          className="lt-ball-button"
+          className={`lt-ball-button ${task?.picture ? "lt-small" : ""}`}
           disabled={!sessionId || typed || Boolean(result)}
           aria-pressed={conversation.isActive}
           aria-label={PHASE_LABEL[phase]}
@@ -336,7 +369,9 @@ export default function AssessmentPage() {
           <LightBall levelRef={playback.levelRef} />
         </button>
 
+        {task?.picture ? <img className="lt-picture" src={`/level-test/${task.picture}`} alt="The picture that you talk about" /> : null}
         {lastLumi ? <Words text={lastLumi} /> : null}
+        {task?.kind === "topic" && !typed ? <AloneTimer key={task.id} running={phase === "listening"} /> : null}
         {lastLearner ? <p className="lt-note">You said: “{lastLearner}”</p> : null}
 
         {result ? (
@@ -421,7 +456,7 @@ export default function AssessmentPage() {
           ) : null}
           {profile?.cefr_level && !result ? (
             <button type="button" className="lt-link" onClick={skipToReading}>
-              Go to Reading and Writing →
+              {reads ? "Go to Listening, Reading and Writing" : "Go to Listening"} →
             </button>
           ) : null}
         </div>
@@ -444,7 +479,8 @@ export default function AssessmentPage() {
     const overall = profile?.cefr_level ?? result?.cefr_level;
     const spoke = result?.fluency_hesitation.score != null;
     const rows = [
-      [spoke ? "Speaking and listening" : "Your typed talk", result?.cefr_level],
+      [spoke ? "Speaking" : "Your typed talk", result?.cefr_level],
+      ["Listening", levels.listening],
       ["Reading", levels.reading],
       ["Writing", levels.typing],
     ].filter(([, level]) => level);
@@ -461,21 +497,23 @@ export default function AssessmentPage() {
               <b>{level}</b>
             </p>
           ))}
+          {result && !spoke ? <p className="lt-note">You typed in the talk, so you have no speaking level yet. Talk with me next time to get one.</p> : null}
           {result ? (
             <details onToggle={() => setStaying(true)}>
-              <summary>More about your speaking</summary>
+              <summary>{spoke ? "More about your speaking" : "More about your typed talk"}</summary>
               {DIMENSIONS.map(({ key, label }) => {
                 const dim = result[key] as { score: number | null; evidence: string } | null | undefined;
                 return (
                   <div key={key}>
                     <p className="lt-score">
                       <span>{label}</span>
-                      <b>{dim && dim.score !== null ? `${dim.score}/6` : "Not tested"}</b>
+                      <b>{dim && dim.score !== null ? BANDS[dim.score - 1] : "Not tested"}</b>
                     </p>
                     {dim?.evidence ? <p className="lt-note">{dim.evidence}</p> : null}
                   </div>
                 );
               })}
+              {result.picture ? <p className="lt-note">{result.picture}</p> : null}
             </details>
           ) : null}
           {result?.low_confidence ? (
@@ -554,13 +592,23 @@ export default function AssessmentPage() {
       content: (
         <>
           <div className="lt-part">
-            <ReadingPart
-              onResult={cheer}
-              onDone={(reading) => {
-                setLevels((prev) => ({ ...prev, reading }));
-                setStop(TYPE);
-              }}
-            />
+            {levels.listening || leftAt === READ ? (
+              <ReadingPart
+                onResult={cheer}
+                onDone={(reading) => {
+                  setLevels((prev) => ({ ...prev, reading }));
+                  setStop(TYPE);
+                }}
+              />
+            ) : (
+              <ListeningPart
+                onResult={cheer}
+                onDone={(listening) => {
+                  setLevels((prev) => ({ ...prev, listening }));
+                  if (!reads) setStop(TOP);
+                }}
+              />
+            )}
           </div>
           {finishLater}
         </>
