@@ -16,7 +16,7 @@ import LevelLine from "../features/home/LevelLine";
 import { useSteps } from "../features/home/SmallStep";
 import RoadScene, { type Lanterns } from "../features/home/RoadScene";
 import TalkBox from "../features/home/TalkBox";
-import BirthDateAsk from "../features/profile/BirthDateAsk";
+import { FirstThingsPage } from "../features/legal/FirstThings";
 import { useRestMusic } from "../features/music/useRestMusic";
 import { useAuth } from "../hooks/useAuth";
 import { useDayTime } from "../hooks/useDayTime";
@@ -158,6 +158,7 @@ export default function LearnerLayout() {
     );
   }
   if (profile && !profile.onboarding_completed) return <Navigate to="/onboarding" replace />;
+  if (profile?.needs.length) return <FirstThingsPage profile={profile} />;
   if (profile && !profile.cefr_level) return <Navigate to="/assessment" replace />;
 
   const mine = (lessons ?? []).filter((l) => l.cefr_level === level && l.exercise_count > 0);
@@ -242,7 +243,6 @@ export default function LearnerLayout() {
 
       {talking ? <TalkBox subscription={subscription} voice={voice} onClose={closeTalk} guide={guiding && step === "talk" ? <DayGuide today={today} /> : null} /> : null}
       {touring ? <AppTour onClose={closeTour} /> : null}
-      {profile && pathname === "/" && !touring && !talking ? <BirthDateAsk profile={profile} /> : null}
       {invited && !touring && !talking && pathname === "/" && today.ended ? (
         <button type="button" className="hm-ask" onClick={openTalk}>
           Shall we talk in English? Press the ball.

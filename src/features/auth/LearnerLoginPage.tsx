@@ -5,6 +5,7 @@ import GoogleSignInButton from "../../components/organisms/GoogleSignInButton";
 import { useAuth, type AuthApiError } from "../../hooks/useAuth";
 import { useAutofilled } from "../../hooks/useAutofilled";
 import { useCaptcha } from "../../hooks/useCaptcha";
+import { LegalLinks } from "../legal/LegalPage";
 import "../home/home.css";
 
 /** Log in at /login and sign up at /signup: one page, so typed text is kept
@@ -125,7 +126,7 @@ export default function LearnerLoginPage() {
                 minLength={isNew ? 8 : undefined}
                 required
               />
-              {isNew ? <small>Use 8 letters or numbers, or more.</small> : null}
+              {isNew ? <small>Use 8 letters or numbers, or more. Never share your password. Lumi never asks for it.</small> : null}
             </label>
           )}
           {byEmail ? <p className="mt-2 text-sm">We send you an email. You choose your password there.</p> : null}
@@ -142,6 +143,10 @@ export default function LearnerLoginPage() {
             </p>
           ) : null}
 
+          <p className="mt-3 text-sm">
+            {isNew ? "By signing up you agree to the " : "Read the "}
+            <LegalLinks />.
+          </p>
           <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={pending || captcha.missing || empty}>
             {pending ? "Please wait…" : isNew ? "Create account" : "Log in"}
           </button>

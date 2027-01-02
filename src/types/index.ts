@@ -219,7 +219,8 @@ export interface Profile {
   birth_date: string | null;
   /** Corrected once already: only the Lumi team can change it now. */
   birth_date_locked: boolean;
-  ask_birth_date: boolean;
+  /** Asked before anything else: see features/legal/FirstThings.tsx. */
+  needs: ("birth_date" | "terms" | "parent")[];
   /** After a birthday: a program that fits better. Lumi only suggests it. */
   suggested_program: Program | null;
   native_language: string | null;
@@ -256,7 +257,9 @@ export interface ProfileUpdateRequest {
   first_name?: string;
   last_name?: string;
   birth_date?: string;
-  birth_date_asked?: boolean;
+  /** The version the learner read. */
+  agreed_terms?: string;
+  parent_agrees?: true;
   native_language?: string;
   program_id?: string;
   learning_goals?: string[];
