@@ -69,6 +69,9 @@ export default function ReadLessonDialog({ lessonId, onClose }: { lessonId: stri
                   <ol className="mt-2 list-decimal space-y-4 pl-6">
                     {lesson.exercises.map((exercise) => (
                       <li key={exercise.id}>
+                        {exercise.type === "listening" || exercise.type === "speaking" ? (
+                          <p className="text-sm font-bold">{exercise.type === "listening" ? "Lumi says it, the learner writes the word" : "The learner says it aloud"}</p>
+                        ) : null}
                         <p className="text-slate-900 dark:text-ink-100">{exercise.question}</p>
                         {exercise.choices?.length ? <p>Choices: {exercise.choices.join(" / ")}</p> : null}
                         <p>

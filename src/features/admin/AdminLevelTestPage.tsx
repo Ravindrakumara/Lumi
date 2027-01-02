@@ -1,3 +1,4 @@
+import TestRecords from "./TestRecords";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useState, type FormEvent } from "react";
@@ -205,6 +206,7 @@ export default function AdminLevelTestPage() {
           ))}
         </ul>
       )}
+      <TestRecords />
     </div>
   );
 }

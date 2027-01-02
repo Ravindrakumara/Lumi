@@ -10,7 +10,9 @@ import { useChatSession } from "../../hooks/useChatSession";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
 import { MicrophoneIcon } from "@heroicons/react/24/outline";
 import { speechApi } from "../../api/speechApi";
+import type { Situation } from "../../api/rolePlayApi";
 import { useAudioRecorder } from "../../hooks/useAudioRecorder";
+import { useChatStore } from "../../store/chatStore";
 
 // Ported from the vanilla app's .quick-actions buttons.
 const QUICK_ACTIONS = ["Yes, let's practice", "Teach me something new", "Not now"];
@@ -34,7 +36,22 @@ export interface VoiceLevels {
   lumi: RefObject<number>;
 }
 
+/** What to try in a role play, in place of the earlier talks. */
+function SceneGoals({ scene }: { scene: Situation }) {
+  return (
+    <div className="rounded-[16px] bg-road px-4 py-2.5 text-[15px] leading-snug text-[#17303a]">
+      <p>
+        {scene.about} Lumi is {scene.who.toLowerCase()}.
+      </p>
+      <p className="mt-1">
+        <b>Try to:</b> {scene.goals.map((goal) => goal[0].toLowerCase() + goal.slice(1)).join(", ")}.
+      </p>
+    </div>
+  );
+}
+
 export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
+  const scene = useChatStore((s) => s.scene);
   const [draft, setDraft] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,9 +85,7 @@ export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
   // here, on the orb, which is what the redesign's "tap the orb to
   // speak" affordance promises.
   const conversation = useVoiceConversation({
-    onUtterance: (text) => {
-      return sendAndWaitForReply(text);
-    },
+    onUtterance: (text, _features, unsure) => sendAndWaitForReply(text, unsure),
     onError: flashError,
   });
 
@@ -139,7 +154,7 @@ export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
       {/* shrink-0 so the strip keeps its height and the transcript below
           absorbs the remaining space instead of being pushed off. */}
       <div className="mb-3 shrink-0">
-        <ChatSessionList />
+        {scene ? <SceneGoals scene={scene} /> : <ChatSessionList />}
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -174,7 +189,7 @@ export default function ChatWindow({ voice }: { voice: VoiceLevels }) {
       </div>
 
       {/* Ideas for a first message; after that the space belongs to the talk. */}
-      <div className={`mt-3 flex-wrap items-center gap-2 ${messages.length > 1 ? "hidden" : "flex"}`}>
+      <div className={`mt-3 flex-wrap items-center gap-2 ${messages.length > 1 || scene ? "hidden" : "flex"}`}>
         {QUICK_ACTIONS.map((sample) => (
           <button
             key={sample}

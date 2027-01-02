@@ -257,8 +257,8 @@ export default function ProfilePage() {
             {(
               [
                 ["Exercises", profile.total_exercises_completed],
-                ["Sessions", profile.total_sessions],
-                ["Hours", profile.total_learning_hours.toFixed(1)],
+                ["Days", profile.total_sessions],
+                ["Hours of talk", profile.total_learning_hours.toFixed(1)],
               ] as [string, string | number][]
             ).map(([label, value]) => (
               <div

@@ -39,7 +39,7 @@ export default function UsageBanner({ subscription }: { subscription: Subscripti
         )}
       </span>
       <Link to="/choose-plan" className="rounded-full bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white">
-        {subscription.upgrade_requested ? "Upgrade requested" : "View plans"}
+        {subscription.upgrade_requested ? "Plan change requested" : "View plans"}
       </Link>
     </div>
   );

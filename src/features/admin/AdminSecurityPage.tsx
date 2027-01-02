@@ -10,6 +10,7 @@ import Card from "../../components/atoms/Card";
 import Spinner from "../../components/atoms/Spinner";
 import TotpCodeForm from "../../components/molecules/TotpCodeForm";
 import { useAuthStore } from "../../store/authStore";
+import SafetyRules from "./SafetyRules";
 import type { TotpSetupResponse } from "../../types";
 
 const when = (value: string) => new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -18,7 +19,8 @@ type ApiError = AxiosError<{ detail: string }>;
 
 export default function AdminSecurityPage() {
   const queryClient = useQueryClient();
-  const isOwner = useAuthStore((s) => s.user?.admin_role === "root_admin");
+  const role = useAuthStore((s) => s.user?.admin_role);
+  const isOwner = role === "root_admin";
   const [enrollment, setEnrollment] = useState<TotpSetupResponse | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [showDisableForm, setShowDisableForm] = useState(false);
@@ -126,6 +128,7 @@ export default function AdminSecurityPage() {
         ) : null}
       </Card>
 
+      {isOwner || role === "it_admin" ? <SafetyRules /> : null}
       {isOwner ? <SecurityEvents /> : null}
     </div>
   );

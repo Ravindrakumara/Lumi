@@ -51,6 +51,19 @@ export const lessonsApi = {
       .post(`/lessons/${lessonId}/submit`, { exercise_id: exerciseId, answer })
       .then((r) => r.data),
 
+  /** Lumi says the sentence of a listening or speaking question. */
+  questionSound: (lessonId: string, exerciseId: string): Promise<Blob> =>
+    client.get(`/lessons/${lessonId}/questions/${exerciseId}/sound`, { responseType: "blob" }).then((r) => r.data),
+
+  speak: (lessonId: string, exerciseId: string, recording: Blob): Promise<SubmitExerciseResponse> => {
+    const form = new FormData();
+    form.append("exercise_id", exerciseId);
+    form.append("file", recording, recording.type.includes("mp4") ? "voice.mp4" : "voice.webm");
+    return client
+      .post(`/lessons/${lessonId}/speak`, form, { headers: { "Content-Type": "multipart/form-data" }, timeout: 120_000 })
+      .then((r) => r.data);
+  },
+
   /** The words this learner has met in their own lessons. */
   vocabulary: (): Promise<VocabularyWord[]> => client.get("/vocabulary").then((r) => r.data.vocabulary),
 

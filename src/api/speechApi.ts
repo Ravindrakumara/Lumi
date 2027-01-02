@@ -19,13 +19,16 @@ export const speechApi = {
   // embedded Google API key for its cloud recognition service, which
   // open-source Chromium builds don't have, so it always fails with a
   // "network" error regardless of real connectivity.
-  transcribe: (blob: Blob, mimeType: string): Promise<string> => {
+  transcribe: (blob: Blob, mimeType: string): Promise<string> => speechApi.hear(blob, mimeType).then((r) => r.text),
+
+  /** The same, with the words that were not heard clearly: Lumi does not correct those. */
+  hear: (blob: Blob, mimeType: string): Promise<{ text: string; unsure: string[] }> => {
     const ext = MIME_EXTENSIONS[mimeType.split(";")[0]] || "webm";
     const formData = new FormData();
     formData.append("file", blob, `speech.${ext}`);
     return client
       .post("/speech-to-text", formData, { headers: { "Content-Type": "multipart/form-data" } })
-      .then((r) => r.data.text as string);
+      .then((r) => ({ text: r.data.text as string, unsure: (r.data.unsure ?? []) as string[] }));
   },
 
   // Same endpoint, opted into the extra pitch/pace/pause measurement
