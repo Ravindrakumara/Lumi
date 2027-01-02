@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import Version from "../../components/atoms/Version";
 import PasswordInput from "../../components/atoms/PasswordInput";
 import GoogleSignInButton from "../../components/organisms/GoogleSignInButton";
 import { useAuth, type AuthApiError } from "../../hooks/useAuth";
@@ -158,6 +159,7 @@ export default function LearnerLoginPage() {
             {isNew ? "Log in" : "Create an account"}
           </Link>
         </p>
+        <Version />
       </main>
     </div>
   );
