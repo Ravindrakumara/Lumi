@@ -126,7 +126,7 @@ export default function LearnerLoginPage() {
                 minLength={isNew ? 8 : undefined}
                 required
               />
-              {isNew ? <small>Use 8 letters or numbers, or more. Never share your password. Lumi never asks for it.</small> : null}
+              {isNew ? <small>Use 8 letters or numbers, or more. Never share your password. No email or message from Lumi ever asks for it.</small> : null}
             </label>
           )}
           {byEmail ? <p className="mt-2 text-sm">We send you an email. You choose your password there.</p> : null}

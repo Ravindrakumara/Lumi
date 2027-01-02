@@ -13,7 +13,7 @@ export default function TermsPage() {
 <p>Anybody with your password can read your talks and your results. If you share your login, we can close your account.</p></div>
 
 <div className="lg-warn"><h2>Be careful with fake emails and messages</h2>
-<p><b>We never ask for your password, a login code, or your bank or card details.</b> Not by email, not by phone message, not by phone call, not on social media.</p>
+<p><b>No email, phone message, call or social media message from us ever asks for your password, a login code, or your bank or card details.</b></p>
 <ul><li>Lumi sends only these emails by itself: a link to start your account, a link for a new password that you asked for, a note that your password was changed, and news about your learning. A person from Lumi can also answer when you write to us.</li><li>Our emails come only from an address that ends in <b>cyberleeway.com</b>.</li><li>Type your password only on Lumi&apos;s own website: <b>app.lumi.cyberleeway.com</b>. Look at the address before you type.</li><li>Did you get a link for a new password that you did not ask for? Do not click it. Delete the email.</li><li>Does a message ask for your password or money, or does it look strange? It is not from us. Do not answer, do not click, do not open files. Send it to <Write />.</li></ul>
 <p>Did you already give your password to somebody? Change it at once, and write to us.</p></div>
 
