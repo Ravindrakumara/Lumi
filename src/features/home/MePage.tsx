@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { subscriptionApi } from "../../api/subscriptionApi";
+import Version from "../../components/atoms/Version";
 import { useAuth } from "../../hooks/useAuth";
 import { useTourStore } from "../../store/tourStore";
 import { left } from "../../utils/plans";
@@ -76,6 +77,7 @@ export default function MePage() {
             </button>
           </li>
         </ul>
+        <Version />
       </section>
     </>
   );
