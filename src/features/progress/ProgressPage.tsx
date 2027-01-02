@@ -1,18 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { assessmentApi } from "../../api/assessmentApi";
-import { levelTestApi } from "../../api/levelTestApi";
 import { profileApi } from "../../api/profileApi";
 import { progressApi } from "../../api/progressApi";
 import SmallStep from "../home/SmallStep";
+import SkillLevels from "./SkillLevels";
 import { dailyApi } from "../../api/dailyApi";
 import { BANDS, BAND_NAMES } from "../../constants/cefr";
 
 export default function ProgressPage() {
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: profileApi.get });
   const { data: progress, isError } = useQuery({ queryKey: ["progress"], queryFn: () => progressApi.summary() });
-  const { data: interview } = useQuery({ queryKey: ["assessment", "latest"], queryFn: assessmentApi.latest });
-  const { data: written } = useQuery({ queryKey: ["level-test", "skills"], queryFn: levelTestApi.skills });
   const { data: achievements } = useQuery({
     queryKey: ["achievements"],
     queryFn: () => progressApi.achievements(),
@@ -22,14 +19,6 @@ export default function ProgressPage() {
 
   const level = profile?.cefr_level ?? "";
   const above = BANDS[BANDS.indexOf(level) + 1];
-  const listening = interview?.listening?.score;
-  const skills: [string, string | null | undefined][] = [
-    // A typed talk shows no speaking: nobody heard the learner.
-    ["Speaking", interview?.fluency_hesitation.score != null ? interview.cefr_level : null],
-    ["Listening", listening ? BANDS[listening - 1] : null],
-    ["Reading", written?.reading],
-    ["Writing", written?.typing],
-  ];
   const summary = progress?.summary;
   const weak = progress?.recommendations.weak_topics ?? [];
 
@@ -42,15 +31,7 @@ export default function ProgressPage() {
         <p className="hm-soft">
           {above ? `The gold road is behind you. ${above} is your next stop.` : "You are at the top of the mountain."}
         </p>
-        {skills.map(([name, band]) => (
-          <div key={name} className="hm-skill">
-            <span>{name}</span>
-            <span className="hm-bar">
-              <i style={{ width: `${band ? ((BANDS.indexOf(band) + 1) / BANDS.length) * 100 : 0}%` }} />
-            </span>
-            <b>{band ?? "Not tested"}</b>
-          </div>
-        ))}
+        <SkillLevels />
         <Link to="/assessment" className="hm-go mt-5">
           Take the level test again
         </Link>

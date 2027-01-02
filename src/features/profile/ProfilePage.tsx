@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { accountApi } from "../../api/accountApi";
+import { myDataApi } from "../../api/myDataApi";
 import { profileApi } from "../../api/profileApi";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -11,6 +12,7 @@ import Spinner from "../../components/atoms/Spinner";
 import ConfirmDialog from "../../components/organisms/ConfirmDialog";
 import FormField from "../../components/molecules/FormField";
 import PillMultiSelect from "../../components/molecules/PillMultiSelect";
+import WhatWeSave from "../../components/molecules/WhatWeSave";
 import VoiceSelector, { useVoices } from "../../components/molecules/VoiceSelector";
 import { GENDER_OPTIONS, GOAL_OPTIONS, NATIVE_LANGUAGE_OPTIONS } from "../../constants/onboarding";
 import { useAuth } from "../../hooks/useAuth";
@@ -74,6 +76,8 @@ export default function ProfilePage() {
   }
 
   const saveMutation = useSaveProfile();
+  const { data: notice } = useQuery({ queryKey: ["my-data", "notice"], queryFn: myDataApi.notice, staleTime: Infinity });
+  const download = useMutation({ mutationFn: myDataApi.download });
 
   const deleteMutation = useMutation({
     mutationFn: accountApi.scheduleDeletion,
@@ -261,6 +265,19 @@ export default function ProfilePage() {
               </div>
             ))}
           </div>
+
+          <Card>
+            <p className="mb-3 text-sm font-semibold text-slate-800 dark:text-ink-100">Your data</p>
+            <div className="mb-4 text-slate-700 dark:text-ink-100">{notice ? <WhatWeSave keepDays={notice.keep_days} /> : null}</div>
+            <Button variant="secondary" loading={download.isPending} onClick={() => download.mutate()}>
+              Download my data
+            </Button>
+            {download.isError ? (
+              <p role="alert" className="mt-2 text-sm font-bold text-red-600 dark:text-red-300">
+                The download did not work. Please try again.
+              </p>
+            ) : null}
+          </Card>
 
           <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-500/20 dark:bg-red-500/5">
             <p className="mb-1 text-sm font-semibold text-red-800 dark:text-red-400">Danger zone</p>
