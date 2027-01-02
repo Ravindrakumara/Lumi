@@ -18,11 +18,11 @@ function PlansOnce({ days }: { days: number }) {
     mutationFn: () => subscriptionApi.selectPlan({ tier_id: "free" }),
     onSuccess: (saved) => queryClient.setQueryData(["subscription"], saved),
   });
-  if (!subscription || subscription.plan_selected || subscription.tier.id !== "free") return null;
+  if (!subscription || subscription.plan_selected || !["free", "trial"].includes(subscription.tier.id)) return null;
   return (
     <section className="hm-panel">
       <h2>You practised on {days} days this week!</h2>
-      <p className="hm-soft mb-4 mt-1">Your free plan goes on. A bigger plan gives you more time with Lumi every day.</p>
+      <p className="hm-soft mb-4 mt-1">{subscription.trial_days_left ? "After your trial the free plan goes on." : "Your free plan goes on."} A bigger plan gives you more time with Lumi every day.</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Link to="/choose-plan" className="hm-go">
           See the plans

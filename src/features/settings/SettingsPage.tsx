@@ -28,6 +28,10 @@ const GOALS: ["5" | "10" | "15", string][] = [
   ["10", "10 minutes"],
   ["15", "15 minutes"],
 ];
+const CORRECTIONS: ["talk" | "card", string][] = [
+  ["talk", "Say it in the talk"],
+  ["card", "Only show the card"],
+];
 const WALKERS: ["girl" | "boy", string][] = [
   ["girl", "Girl"],
   ["boy", "Boy"],
@@ -165,6 +169,25 @@ export default function SettingsPage() {
           value={String(chosen.daily_talk_minutes ?? 5) as "5" | "10" | "15"}
           onChange={(minutes) => save.mutate({ daily_talk_minutes: Number(minutes) })}
         />
+      </Card>
+
+      <Card padding="lg">
+        {subscription?.features.find((f) => f.key === "talk_corrections")?.open === false ? (
+          <>
+            <p className="text-[15px] font-bold text-ink-900 dark:text-ink-100">When you make a mistake</p>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-ink-400">
+              Lumi shows the better sentence on a card under your words. In a bigger plan she also says it while you talk, and why.
+            </p>
+          </>
+        ) : (
+          <Choice
+            title="When you make a mistake"
+            text="Lumi can say the better sentence while you talk, and why. Or she only shows it on a card under your words."
+            options={CORRECTIONS}
+            value={chosen.corrections ?? "talk"}
+            onChange={(corrections) => save.mutate({ corrections })}
+          />
+        )}
       </Card>
 
       <Card padding="lg">

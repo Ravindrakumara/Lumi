@@ -14,7 +14,7 @@ interface UseVoiceConversationOptions {
    * acousticFeatures is only populated when includeAcousticFeatures is
    * set - existing callers (ChatWindow's voice mode) get undefined and
    * can ignore the second argument entirely. */
-  onUtterance: (text: string, acousticFeatures?: AcousticFeatures) => Promise<void>;
+  onUtterance: (text: string, acousticFeatures?: AcousticFeatures, unsure?: string[]) => Promise<void>;
   onError?: (message: string) => void;
   /** Adds pitch/pace/pause measurement to each transcription (US-02's
    * AC-6) - opt-in since it's extra server-side work only the assessment
@@ -101,13 +101,13 @@ export function useVoiceConversation({
         levelRef.current = 0;
         setPhase("transcribing");
         try {
-          const { text, acousticFeatures } = includeAcousticFeatures
-            ? await speechApi.transcribeWithAcousticFeatures(blob, mimeType)
-            : { text: await speechApi.transcribe(blob, mimeType), acousticFeatures: undefined };
+          const { text, acousticFeatures, unsure } = includeAcousticFeatures
+            ? { unsure: undefined, ...(await speechApi.transcribeWithAcousticFeatures(blob, mimeType)) }
+            : { acousticFeatures: undefined, ...(await speechApi.hear(blob, mimeType)) };
           if (!activeRef.current) return;
           if (text.trim()) {
             setPhase("responding");
-            await onUtterance(text, acousticFeatures);
+            await onUtterance(text, acousticFeatures, unsure);
           }
         } catch {
           onError?.("Could not transcribe that - still listening.");

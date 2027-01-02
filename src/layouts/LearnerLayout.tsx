@@ -28,7 +28,7 @@ import "../features/home/home.css";
 
 /** `also` lists the pages that are reached from this menu item. */
 const MENU: { to: string; label: string; also: string[]; icon: ReactNode }[] = [
-  { to: "/", label: "Home", also: ["/daily", "/weekly"], icon: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" /> },
+  { to: "/", label: "Home", also: ["/daily", "/weekly", "/role-play"], icon: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" /> },
   {
     to: "/lessons",
     label: "Lessons",

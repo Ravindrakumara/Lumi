@@ -34,8 +34,9 @@ export const chatApi = {
 
   // spoken: the message came from speech recognition, so the mentor must not
   // correct its capitals or punctuation.
-  send: (message: string, sessionId = "default", lessonId?: string, spoken?: boolean): Promise<ChatReply> =>
+  // unsure: the spoken words that were not heard clearly.
+  send: (message: string, sessionId: string, lessonId?: string, spoken?: boolean, unsure?: string[]): Promise<ChatReply> =>
     client
-      .post("/chat", { message, session_id: sessionId, lesson_id: lessonId, spoken })
+      .post("/chat", { message, session_id: sessionId, lesson_id: lessonId, spoken, unsure })
       .then((r) => r.data),
 };

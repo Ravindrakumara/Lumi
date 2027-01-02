@@ -9,7 +9,10 @@ import Spinner from "../../components/atoms/Spinner";
 import TextArea from "../../components/atoms/TextArea";
 import type { Exercise, ExerciseResult, LessonDetail, LessonProgress } from "../../types";
 import type { LearnerOutlet } from "../home/HomePage";
+import ClosedFeature from "../../components/molecules/ClosedFeature";
+import { Hear, problemOf } from "../daily/parts";
 import LessonMentorChat from "./LessonMentorChat";
+import SpeakQuestion from "./SpeakQuestion";
 
 interface AnsweredStep {
   exercise: Exercise;
@@ -20,6 +23,8 @@ interface AnsweredStep {
 const TASKS: Record<string, string> = {
   fill_blank: "Fill in the gap",
   multiple_choice: "Choose the right answer",
+  listening: "Listen, and write the missing word",
+  speaking: "Listen, and say this sentence",
 };
 
 const MAIN_BUTTON =
@@ -79,7 +84,7 @@ function Feedback({ result }: { result: ExerciseResult }) {
   return (
     <div
       role="status"
-      className={`rounded-2xl px-5 py-4 ${result.is_correct ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}`}
+      className={`rounded-2xl px-5 py-4 ${result.is_correct === null ? "bg-slate-100 text-slate-900" : result.is_correct ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}`}
     >
       <p className="font-display text-[19px] font-extrabold">{lines[0]}</p>
       {lines.slice(1).map((line, i) => (
@@ -180,10 +185,11 @@ export default function LessonWorkbenchPage() {
   }, [lesson, progress, startLesson]);
 
   const submitMutation = useMutation({
-    mutationFn: (submittedAnswer: string) => lessonsApi.submit(lessonId!, exercise!.id, submittedAnswer),
-    onSuccess: (data, submittedAnswer) => {
+    mutationFn: (given: string | Blob) =>
+      typeof given === "string" ? lessonsApi.submit(lessonId!, exercise!.id, given) : lessonsApi.speak(lessonId!, exercise!.id, given),
+    onSuccess: (data, given) => {
       if (exercise) {
-        setHistory((prev) => [...prev, { exercise, answer: submittedAnswer, result: data.result }]);
+        setHistory((prev) => [...prev, { exercise, answer: typeof given === "string" ? given : "", result: data.result }]);
         setLookingAt(exercise.id); // stay on this question until the feedback has been read
       }
       setProgress(data.progress);
@@ -238,7 +244,7 @@ export default function LessonWorkbenchPage() {
   const position = lesson.exercises.findIndex((e) => e.id === currentId) + 1;
   const share = progress.max_score > 0 ? progress.score / progress.max_score : 0;
   const stars = share >= 0.9 ? 3 : share >= 0.6 ? 2 : 1;
-  const toRepeat = history.filter((step) => !step.result.is_correct);
+  const toRepeat = history.filter((step) => step.result.is_correct === false);
 
   function submit(value: string) {
     if (value.trim() && !submitMutation.isPending) submitMutation.mutate(value);
@@ -262,9 +268,11 @@ export default function LessonWorkbenchPage() {
       <Card padding="none" className="space-y-5 px-6 py-6 sm:px-8">
         <div>
           <Question exercise={shown.exercise} answer={shown.answer} />
-          <p className="mt-3 whitespace-pre-line text-[16px] text-slate-700 dark:text-ink-400">
-            Your answer: <b className="text-ink-900 dark:text-ink-100">{shown.answer}</b>
-          </p>
+          {shown.answer ? (
+            <p className="mt-3 whitespace-pre-line text-[16px] text-slate-700 dark:text-ink-400">
+              Your answer: <b className="text-ink-900 dark:text-ink-100">{shown.answer}</b>
+            </p>
+          ) : null}
         </div>
         <Feedback result={shown.result} />
         <button type="button" autoFocus className={MAIN_BUTTON} onClick={() => setLookingAt(null)}>
@@ -277,7 +285,21 @@ export default function LessonWorkbenchPage() {
     content = (
       <Card padding="none" className="px-6 py-6 sm:px-8">
         <Question exercise={exercise} answer={answer} />
-        {exercise.type === "multiple_choice" && exercise.choices ? (
+        {exercise.type === "listening" || exercise.type === "speaking" ? (
+          <div className="mt-5">
+            <Hear key={exercise.id} load={() => lessonsApi.questionSound(lesson.id, exercise.id)}>
+              Listen
+            </Hear>
+          </div>
+        ) : null}
+        {exercise.type === "speaking" ? (
+          <SpeakQuestion
+            key={`speak-${exercise.id}`}
+            busy={submitMutation.isPending}
+            onSaid={(sound) => submitMutation.mutate(sound)}
+            onSkip={() => submitMutation.mutate("")}
+          />
+        ) : exercise.type === "multiple_choice" && exercise.choices ? (
           <div className="mt-6 grid gap-3">
             {exercise.choices.map((choice, i) => (
               <button
@@ -334,7 +356,7 @@ export default function LessonWorkbenchPage() {
         )}
         {submitMutation.isError ? (
           <p role="alert" className="mt-4 text-[15px] text-red-700 dark:text-red-400">
-            Your answer was not saved. Check the internet connection and try again.
+            {problemOf(submitMutation.error)}
           </p>
         ) : null}
         {exercise.hint ? (
@@ -375,14 +397,18 @@ export default function LessonWorkbenchPage() {
           <Card padding="none" className="px-6 py-5">
             <h2 className="font-display text-[20px] font-extrabold">Look at these again</h2>
             <ul className="mt-2 divide-y divide-slate-200 dark:divide-ink-700">
-              {toRepeat.map(({ exercise: missed }) => (
+              {toRepeat.map(({ exercise: missed, result }) => (
                 <li key={missed.id} className="py-3 text-[16px] leading-snug">
                   <b>{missed.question}</b>
-                  <span className="mt-1 block text-slate-700 dark:text-ink-400">{missed.explanation}</span>
+                  <span className="mt-1 block text-slate-700 dark:text-ink-400">{result.explanation}</span>
                 </li>
               ))}
             </ul>
           </Card>
+        ) : null}
+
+        {lesson.speaking_closed ? (
+          <ClosedFeature text={lesson.speaking_closed} about="This lesson also has sentences to say aloud, and Lumi checks how clear you are." />
         ) : null}
 
         {guiding ? null /* the day goes on with the next step */ : nextLesson ? (
@@ -428,7 +454,7 @@ export default function LessonWorkbenchPage() {
               {lesson.exercises.map((ex, i) => {
                 const step = answered.get(ex.id);
                 const past = step !== undefined || (i < progress.exercises_attempted && ex.id !== exercise?.id);
-                const colour = step && !step.result.is_correct ? "bg-amber-500" : past ? "bg-brand-500" : "bg-slate-300 dark:bg-ink-700";
+                const colour = step?.result.is_correct === false ? "bg-amber-500" : past ? "bg-brand-500" : "bg-slate-300 dark:bg-ink-700";
                 const current = !learning && ex.id === currentId;
                 return (
                   <li key={ex.id} className="flex-1">
@@ -439,7 +465,7 @@ export default function LessonWorkbenchPage() {
                         setLearning(false);
                         setLookingAt(ex.id);
                       }}
-                      aria-label={`Question ${i + 1}${step ? (step.result.is_correct ? ", right" : ", not right") : ""}`}
+                      aria-label={`Question ${i + 1}${step ? (step.result.is_correct === null ? ", skipped" : step.result.is_correct ? ", right" : ", not right") : ""}`}
                       aria-current={current ? "step" : undefined}
                       className="block w-full py-2 focus-visible:outline-3 focus-visible:outline-brand-500"
                     >

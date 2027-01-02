@@ -79,8 +79,7 @@ export default function EditLessonDialog({ lesson, onClose }: EditLessonDialogPr
             Edit lesson
           </DialogTitle>
           <p className="text-sm text-slate-500 dark:text-ink-400">
-            Editing <b>{lesson?.id}</b>. Exercises aren't editable here yet — use
-            "Manage material" to add study material the mentor can draw on.
+            Editing <b>{lesson?.id}</b>. Change its questions with “Questions”, and add study material with “Manage material”.
           </p>
 
           <form

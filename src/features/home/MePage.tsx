@@ -26,7 +26,8 @@ export default function MePage() {
         {subscription ? (
           <>
             <p className="mt-4">
-              <b>{subscription.tier.name} plan.</b> What you have {subscription.tier.resets === "day" ? "today" : "this month"}:
+              <b>{subscription.tier.name} plan.</b>{" "}
+              {subscription.trial_days_left ? `${subscription.trial_days_left} ${subscription.trial_days_left === 1 ? "day" : "days"} left, with everything open. ` : ""}What you have {subscription.tier.resets === "day" ? "today" : "this month"}:
             </p>
             <ul className="mb-4 mt-2">
               {subscription.services.map((s) => (
@@ -37,7 +38,7 @@ export default function MePage() {
               ))}
             </ul>
             <Link to="/choose-plan" className="hm-go">
-              {subscription.upgrade_requested ? "Upgrade requested" : "See plans"}
+              {subscription.upgrade_requested ? "Plan change requested" : "See plans"}
             </Link>
           </>
         ) : null}

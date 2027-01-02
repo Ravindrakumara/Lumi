@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { Situation } from "../api/rolePlayApi";
+import { useAuthStore } from "./authStore";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -30,12 +32,14 @@ interface ChatState {
   /** Which conversation is open. Sent with every message, so the server
    * stores the turn under the right history. */
   sessionId: string;
+  /** The situation, while the open conversation is a role play. */
+  scene: Situation | null;
   addMessage: (message: ChatMessage) => void;
   /** Puts the reply under the message it answers, with the correction beside that message. */
   addReply: (text: string, correction?: string | null) => void;
   setQuotaExceeded: (value: boolean) => void;
   /** Replace the open conversation with one loaded from the server. */
-  openSession: (sessionId: string, messages: ChatMessage[]) => void;
+  openSession: (sessionId: string, messages: ChatMessage[], scene?: Situation) => void;
   /** Start an empty conversation under a new id. */
   startNewSession: () => string;
 }
@@ -43,7 +47,9 @@ interface ChatState {
 export const useChatStore = create<ChatState>()((set) => ({
   messages: [GREETING],
   quotaExceeded: false,
-  sessionId: "default",
+  // Never one fixed id: after a reload new words would join an old, hidden talk.
+  sessionId: newSessionId(),
+  scene: null,
   addMessage: (message) => set((state) => ({ messages: [...state.messages, message] })),
   addReply: (text, correction) =>
     set((state) => {
@@ -56,13 +62,18 @@ export const useChatStore = create<ChatState>()((set) => ({
       };
     }),
   setQuotaExceeded: (value) => set({ quotaExceeded: value }),
-  openSession: (sessionId, messages) =>
+  openSession: (sessionId, messages, scene) =>
     // An empty history still shows the greeting, so a conversation never
     // opens as a blank panel with no explanation.
-    set({ sessionId, messages: messages.length ? messages : [GREETING] }),
+    set({ sessionId, scene: scene ?? null, messages: messages.length ? messages : [GREETING] }),
   startNewSession: () => {
     const sessionId = newSessionId();
-    set({ sessionId, messages: [GREETING] });
+    set({ sessionId, scene: null, quotaExceeded: false, messages: [GREETING] });
     return sessionId;
   },
 }));
+
+// Another person logs in on this computer: they never see the talk of the one before.
+useAuthStore.subscribe((now, before) => {
+  if (now.user?.id !== before.user?.id) useChatStore.getState().startNewSession();
+});

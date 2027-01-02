@@ -18,14 +18,9 @@ export interface Exercise {
   question: string;
   context?: string | null;
   choices?: string[] | null;
-  blank_words?: string[] | null;
-  audio_file?: string | null;
-  correct_answer?: string | null;
-  alternative_answers: string[];
   points: number;
   difficulty: number;
   hint?: string | null;
-  explanation: string;
 }
 
 // Summary shape returned by GET /api/lessons (not the full lesson detail).
@@ -58,6 +53,8 @@ export interface LessonDetail extends Omit<LessonSummary, "exercise_count"> {
   key_points: string[];
   exercises: Exercise[];
   prerequisites: string[];
+  /** Why there are no speaking questions in this plan, or null. */
+  speaking_closed: string | null;
 }
 
 export interface LessonProgress {
@@ -101,9 +98,13 @@ export interface ProgressResponse {
 
 export interface ExerciseResult {
   success: boolean;
-  is_correct: boolean;
+  /** Null: the learner could not speak now. */
+  is_correct: boolean | null;
   score: number;
   feedback: string;
+  /** Only told after the learner has answered. */
+  correct_answer?: string | null;
+  explanation?: string;
 }
 
 export interface VocabularyWord {
@@ -231,6 +232,8 @@ export interface Profile {
   timezone: string;
   onboarding_completed: boolean;
   daily_talk_minutes: number;
+  /** "talk": Lumi says the better sentence. "card": it is only shown. */
+  corrections: "talk" | "card";
   email_messages: boolean;
   phone_messages: boolean;
   /** Their own time, for example "18:00". */
@@ -262,6 +265,7 @@ export interface ProfileUpdateRequest {
   preferred_voice?: string;
   timezone?: string;
   daily_talk_minutes?: number;
+  corrections?: "talk" | "card";
   email_messages?: boolean;
   phone_messages?: boolean;
   reminder_time?: string;
@@ -271,6 +275,8 @@ export interface ProfileUpdateRequest {
 // --- Subscription (see web/subscription_routes.py) ---------------------
 
 /** An empty limit means no limit. */
+export type FeatureKey = "talk_corrections" | "lesson_speaking" | "role_play" | "growth";
+
 export interface PlanInput {
   name: string;
   monthly_price_cents: number;
@@ -282,6 +288,9 @@ export interface PlanInput {
   paper_tokens: number | null;
   pronunciation_tries: number | null;
   voice_minutes: number | null;
+  features: FeatureKey[];
+  /** Only the plan "trial" has it. */
+  trial_days: number | null;
 }
 
 export interface Tier extends PlanInput {
@@ -298,6 +307,11 @@ export interface ServiceUse {
 
 export interface Subscription {
   tier: Tier;
+  features: { key: FeatureKey; name: string; open: boolean }[];
+  /** 0: no trial, or it is over. */
+  trial_days_left: number;
+  /** Smaller than the plan of this learner: only the platform owner can allow these. */
+  lower_tier_ids: string[];
   services: ServiceUse[];
   plan_selected: boolean;
   upgrade_requested: boolean;

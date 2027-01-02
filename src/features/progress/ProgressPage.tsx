@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { profileApi } from "../../api/profileApi";
 import { progressApi } from "../../api/progressApi";
 import SmallStep from "../home/SmallStep";
+import GrowthPanel from "./GrowthPanel";
 import SkillLevels from "./SkillLevels";
 import { dailyApi } from "../../api/dailyApi";
 import { BANDS, BAND_NAMES } from "../../constants/cefr";
@@ -38,6 +39,8 @@ export default function ProgressPage() {
       </section>
 
       <SmallStep />
+
+      <GrowthPanel />
 
       {weekly && (weekly.open || weekly.last) ? (
         <section className="hm-panel">
