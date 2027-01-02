@@ -75,7 +75,7 @@ export default function NewPasswordPage() {
                       maxLength={72}
                       required
                     />
-                    <small>Use 8 letters or numbers, or more.</small>
+                    <small>Use 8 letters or numbers, or more. Never share your password. No email or message from Lumi ever asks for it.</small>
                   </label>
                   <label className="au-field">
                     The same password again

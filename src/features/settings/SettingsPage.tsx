@@ -11,6 +11,9 @@ import ProgressBar from "../../components/molecules/ProgressBar";
 import ChangePassword from "./ChangePassword";
 import MessageChoices from "./MessageChoices";
 import VoiceSelector from "../../components/molecules/VoiceSelector";
+import { LegalLinks } from "../legal/LegalPage";
+import { ADS_FROM } from "../legal/version";
+import { useCookieStore } from "../../store/cookieStore";
 import { useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import { type ColourMode, useSettingsStore } from "../../store/settingsStore";
 
@@ -22,6 +25,10 @@ const COLOURS: [ColourMode, string][] = [
 const MUSIC: ["on" | "off", string][] = [
   ["on", "On"],
   ["off", "Off"],
+];
+const COOKIES: ["yes" | "no", string][] = [
+  ["yes", "Yes"],
+  ["no", "No"],
 ];
 const GOALS: ["5" | "10" | "15", string][] = [
   ["5", "5 minutes"],
@@ -90,6 +97,7 @@ export default function SettingsPage() {
   });
 
   const { data: profile } = useMyProfile();
+  const cookies = useCookieStore();
 
   // A choice shows at once, while it is still being saved.
   const save = useSaveProfile();
@@ -227,6 +235,23 @@ export default function SettingsPage() {
 
       <Card padding="lg">
         <ChangePassword />
+      </Card>
+
+      <Card padding="lg">
+        {(profile?.age ?? 0) >= ADS_FROM ? (
+          <Choice
+            title="Cookies of Google"
+            text="They count visits and choose ads. Lumi works the same if you say no."
+            options={COOKIES}
+            value={cookies.answer}
+            onChange={cookies.say}
+          />
+        ) : (
+          <p className="text-[15px] font-bold text-ink-900 dark:text-ink-100">Your data and our rules</p>
+        )}
+        <p className="mt-4 text-sm text-slate-600 dark:text-ink-400">
+          Read the <LegalLinks />.
+        </p>
       </Card>
     </div>
   );

@@ -2,20 +2,20 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { useRef, useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import Spinner from "../../components/atoms/Spinner";
-import BirthDateField from "../../components/molecules/BirthDateField";
 import { BANDS } from "../../constants/cefr";
 import { NATIVE_LANGUAGE_OPTIONS, REASONS } from "../../constants/onboarding";
 import { useDayTime } from "../../hooks/useDayTime";
 import { stageOf, useMyProfile, useSaveProfile } from "../../hooks/useMyProfile";
 import type { Profile, ProfileUpdateRequest } from "../../types";
 import { problemOf } from "../../utils/problem";
+import FirstThings from "../legal/FirstThings";
 import RoadScene from "../home/RoadScene";
 import type { Walker } from "../home/road";
 import "../home/home.css";
 import FirstTalk from "./FirstTalk";
 import "./welcome.css";
 
-const SCREENS = ["hello", "reason", "language", "age", "walker", "talk", "level"] as const;
+const SCREENS = ["hello", "age", "reason", "language", "walker", "talk", "level"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** The first minutes with Lumi: hello, one easy question at a time, and a first
@@ -40,8 +40,7 @@ function Welcome({ profile }: { profile: Profile }) {
   const voiceRef = useRef(0);
   // Fixed at the start: finishing the welcome goes to the level test, not Home.
   const [alreadyDone] = useState(profile.onboarding_completed);
-  const [screen, setScreen] = useState<Screen>(profile.walker ? "talk" : "hello");
-  const [born, setBorn] = useState(profile.birth_date ?? "");
+  const [screen, setScreen] = useState<Screen>(profile.walker && !profile.needs.length ? "talk" : "hello");
   const [spoke, setSpoke] = useState(false);
 
   // Younger children talk and listen only.
@@ -54,11 +53,6 @@ function Welcome({ profile }: { profile: Profile }) {
   const keep = (answer: ProfileUpdateRequest) => save.mutate(answer, { onSuccess: next });
   const finish = () =>
     save.mutate({ onboarding_completed: true }, { onSuccess: () => navigate("/assessment", { replace: true }) });
-
-  function saveAge(e: React.FormEvent) {
-    e.preventDefault();
-    if (born) keep({ birth_date: born });
-  }
 
   const choice = (name: string, answer: ProfileUpdateRequest) => (
     <button key={name} type="button" className="hm-item" disabled={save.isPending} onClick={() => keep(answer)}>
@@ -99,17 +93,7 @@ function Welcome({ profile }: { profile: Profile }) {
         {skip}
       </>
     ),
-    age: (
-      <form onSubmit={saveAge} noValidate>
-        <h1>When were you born?</h1>
-        <p>Then I choose the right questions and words for your age. Only you can see this date.</p>
-        <BirthDateField id="welcome-birth" value={born} onChange={setBorn} />
-        <button type="submit" className="hm-go" disabled={save.isPending || !born}>
-          Next
-        </button>
-        {skip}
-      </form>
-    ),
+    age: <FirstThings profile={profile} onDone={next} />,
     walker: (
       <>
         <h1>Who will walk with you?</h1>

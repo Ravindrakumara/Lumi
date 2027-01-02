@@ -1,0 +1,27 @@
+/* The Privacy Policy and the Terms: one calm sheet in the colours of the time of day. */
+.lg { position: fixed; inset: 0; overflow-y: auto; background: var(--hm-rail); color: var(--hm-ink); font-size: 17px; line-height: 1.6; }
+.lg header { display: flex; justify-content: space-between; align-items: center; max-width: 860px; min-height: 64px; margin: auto; padding: 0 24px; color: #fff; font-weight: 700; }
+.lg header a { display: inline-flex; align-items: center; min-height: 44px; }
+.lg header a:first-child { font: 800 27px/1 var(--font-display); }
+.lg header a:last-child { text-decoration: underline; text-underline-offset: 4px; }
+.lg main { max-width: 860px; margin: 0 auto 40px; padding: clamp(22px, 5vw, 48px); border-radius: 28px; background: var(--hm-sheet); }
+.lg h1 { font-size: clamp(32px, 5vw, 46px); font-weight: 800; line-height: 1.1; }
+.lg h2 { margin: 34px 0 8px; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.lg-day { color: var(--hm-soft); }
+.lg main p { max-width: 68ch; margin-bottom: 12px; }
+.lg ul { max-width: 68ch; margin-bottom: 12px; padding-left: 22px; list-style: disc; }
+.lg li { margin-bottom: 6px; }
+.lg main a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.lg a:focus-visible { outline: 3px solid var(--hm-pop); outline-offset: 3px; }
+.lg table { width: 100%; margin: 8px 0 16px; border-collapse: collapse; }
+.lg th, .lg td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--hm-line); text-align: left; vertical-align: top; }
+.lg-warn { margin: 24px 0; padding: 4px 22px 10px; border: 3px solid #d2402f; border-radius: 18px; }
+.lg-warn h2 { margin-top: 16px; }
+@media (max-width: 600px) { .lg main { border-radius: 22px 22px 0 0; margin-bottom: 0; } .lg th, .lg td { font-size: 15px; } }
+
+/* The question about cookies, on every page until it is answered. */
+.ck { position: fixed; z-index: 150; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 680px; margin: auto; padding: 18px 22px; border-radius: 24px; background: var(--hm-sheet); color: var(--hm-ink); font-size: 16px; line-height: 1.5; box-shadow: 0 12px 44px #050b2277; }
+.ck div { display: flex; gap: 10px; margin-top: 12px; }
+.ck button { flex: 1; }
+.ck a { font-weight: 700; text-decoration: underline; }
+.ck :focus-visible { outline: 3px solid var(--hm-pop); outline-offset: 3px; }

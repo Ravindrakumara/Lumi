@@ -37,6 +37,8 @@ import InvoicesPage from "../features/invoices/InvoicesPage";
 import ProfilePage from "../features/profile/ProfilePage";
 import LanternPage from "../features/pronunciation/LanternPage";
 import TwisterPage from "../features/pronunciation/TwisterPage";
+import PrivacyPage from "../features/legal/PrivacyPage";
+import TermsPage from "../features/legal/TermsPage";
 import NotFoundPage from "../features/NotFoundPage";
 import RolePlayPage from "../features/roleplay/RolePlayPage";
 import RolePlayResultPage from "../features/roleplay/RolePlayResultPage";
@@ -48,6 +50,8 @@ export const routes: RouteObject[] = [
   { path: "/forgot", element: <NewPasswordPage /> },
   { path: "/reset", element: <NewPasswordPage /> },
   { path: "/welcome", element: <NewPasswordPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
+  { path: "/terms", element: <TermsPage /> },
   { path: "/admin/login", element: <AdminLoginPage /> },
 
   {

@@ -208,6 +208,9 @@ a.hm-skill:hover { text-decoration: underline; }
   .au-card { margin: 0 14px 24px; padding: 22px 18px; }
 }
 
+.first-things form { display: grid; gap: 16px; justify-items: start; }
+.first-things > .hm-line { margin-top: 12px; }
+
 /* The app tour: the page goes dark, and one thing at a time stays bright. */
 .hm-tour { position: fixed; inset: 0; z-index: 30; }
 .hm-tour-light { position: fixed; border-radius: 26px; box-shadow: 0 0 0 200vmax #050b22b8, 0 0 0 4px #ffd257, 0 0 34px 8px #ffd257aa; transition: all 0.35s ease; }
