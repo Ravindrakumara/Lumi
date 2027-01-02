@@ -18,6 +18,8 @@ export function useCaptcha(needed: boolean) {
 
   return {
     ticked,
+    /** A new person gets an email and chooses the password there. */
+    joinByEmail: data?.join_by_email ?? true,
     /** The form waits for the tick, or until it is known if there is a box. */
     missing: needed && (!data || (Boolean(siteKey) && !ticked)),
     /** After a try that failed: Google takes each tick once. */

@@ -32,12 +32,14 @@ export function useAuth() {
   });
 
   const registerMutation = useMutation<
-    AuthResponse,
+    AuthResponse | { sent: true },
     AuthApiError,
     { email: string; name: string; password: string; captcha: string }
   >({
     mutationFn: ({ email, name, password, captcha }) => authApi.register(email, name, password, captcha),
-    onSuccess: (data) => useAuthStore.getState().setSession(data),
+    onSuccess: (data) => {
+      if ("token" in data) useAuthStore.getState().setSession(data);
+    },
   });
 
   return {

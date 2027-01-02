@@ -8,11 +8,13 @@ import { useAuthStore } from "../../store/authStore";
 import { problemOf } from "../daily/parts";
 import "../home/home.css";
 
-/** /forgot asks for the email; /reset#token, from that email, takes the new password. */
+/** /forgot asks for the email; /reset#token, from that email, takes the new password.
+ * /welcome#token, from the sign up email, takes the first password. */
 export default function NewPasswordPage() {
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
-  const token = pathname === "/reset" ? hash.slice(1) : "";
+  const isNew = pathname === "/welcome";
+  const token = isNew || pathname === "/reset" ? hash.slice(1) : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -24,8 +26,13 @@ export default function NewPasswordPage() {
   // A tick works once: the next try needs a new one.
   const ask = useMutation({ mutationFn: () => authApi.forgot(email.trim(), captcha.ticked), onError: captcha.again });
   const change = useMutation({
-    mutationFn: () => authApi.reset(token, password),
-    onSuccess: () => {
+    mutationFn: async () => (isNew ? authApi.welcome(token, password) : authApi.reset(token, password)),
+    onSuccess: (session) => {
+      if (session) {
+        useAuthStore.getState().setSession(session);
+        navigate("/", { replace: true });
+        return;
+      }
       useAuthStore.getState().logout("Your new password is saved. Now log in with it.");
       navigate("/login", { replace: true });
     },
@@ -53,13 +60,13 @@ export default function NewPasswordPage() {
           </>
         ) : (
           <>
-            <h1>{token ? "Choose a new password" : "Forgot your password?"}</h1>
+            <h1>{token ? (isNew ? "Choose your password" : "Choose a new password") : "Forgot your password?"}</h1>
             {token ? null : <p className="mt-2">Write your email. We send you a link to make a new password.</p>}
             <form onSubmit={submit}>
               {token ? (
                 <>
                   <label className="au-field">
-                    New password
+                    {isNew ? "Password" : "New password"}
                     <PasswordInput
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -95,12 +102,12 @@ export default function NewPasswordPage() {
                 </p>
               ) : null}
               <button type="submit" className="hm-go mb-4 mt-4 w-full" disabled={work.isPending || captcha.missing || empty || notTheSame}>
-                {work.isPending ? "Please wait…" : token ? "Save the new password" : "Send the link"}
+                {work.isPending ? "Please wait…" : token ? (isNew ? "Create my account" : "Save the new password") : "Send the link"}
               </button>
             </form>
             {change.isError ? (
               <p className="text-center">
-                <Link to="/forgot" className="hm-line" onClick={() => change.reset()}>
+                <Link to={isNew ? "/signup" : "/forgot"} className="hm-line" onClick={() => change.reset()}>
                   Get a new link
                 </Link>
               </p>
