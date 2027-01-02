@@ -95,11 +95,12 @@ export default function LearnerLoginPage() {
     <div className="au">
       <div className="au-words">
         <strong>Lumi</strong>
-        <p>Speak English, one step at a time.</p>
+        <p>Learn English with an AI mentor that adapts to you.</p>
       </div>
 
       <main className="au-card">
         <h1>{isNew ? "Create your account" : "Welcome back"}</h1>
+        <p className="hm-soft mt-2">Chat, take lessons, track your progress and practise speaking, with a natural voice.</p>
         <form onSubmit={handleSubmit} onAnimationStart={onAnimationStart}>
           {isNew ? (
             <label className="au-field">
